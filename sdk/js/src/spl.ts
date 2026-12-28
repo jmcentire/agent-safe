@@ -184,3 +184,5 @@ function resolveSymbol(x: S, ctx: any): any {
 }
 
 function truthy(v: any) { return !!v; }
+
+export * from './token.js';
