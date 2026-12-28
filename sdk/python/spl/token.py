@@ -5,6 +5,7 @@ Ed25519 signing requires the `cryptography` package:
 """
 
 import json
+import re
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -34,51 +35,94 @@ def generate_keypair() -> tuple[str, str]:
     return pub_bytes.hex(), priv_seed.hex()
 
 
-def signing_payload(
-    policy: str,
-    merkle_root: Optional[str] = None,
-    hash_chain_commitment: Optional[str] = None,
-    sealed: bool = False,
-    expires: Optional[str] = None,
-) -> bytes:
-    """Build the canonical signing payload for a token.
-
-    Covers all security-relevant fields so sealed, expires, merkle_root, and
-    hash_chain_commitment cannot be tampered with after signing.
-    """
-    parts = [
-        policy.strip(),
-        merkle_root or "",
-        hash_chain_commitment or "",
-        "1" if sealed else "0",
-        expires or "",
-    ]
-    return "\0".join(parts).encode("utf-8")
+def _key(value):
+    return isinstance(value, str) and re.fullmatch(r"[a-fA-F0-9]{64}", value) is not None
 
 
-def create_presentation_signature(token: dict, agent_private_key_hex: str) -> str:
-    """Create a PoP presentation signature for a token.
+def _legacy_payload(policy, merkle_root, hash_chain_commitment, sealed, expires):
+    fields = [policy, merkle_root, hash_chain_commitment, expires]
+    if not isinstance(policy, str) or type(sealed) is not bool:
+        raise ValueError("invalid signature")
+    for field in fields:
+        if field is not None and (not isinstance(field, str) or "\0" in field):
+            raise ValueError("invalid signature")
+    return "\0".join([policy.strip(), merkle_root or "", hash_chain_commitment or "",
+                      "1" if sealed else "0", expires or ""]).encode()
 
-    The agent signs SHA-256(signing_payload) with its own Ed25519 key.
 
-    Returns:
-        Hex-encoded presentation signature
-    """
+def signing_payload(policy: str, merkle_root=None, hash_chain_commitment=None,
+                    sealed=False, expires=None, pop_key=None) -> bytes:
+    """Encode the issuer's versioned, NUL-separated signing payload."""
+    if pop_key not in (None, "") and not _key(pop_key):
+        raise ValueError("invalid signature")
+    body = _legacy_payload(policy, merkle_root, hash_chain_commitment, sealed, expires)
+    return b"\0".join([b"agent-safe-token", b"0.3.0", body, (pop_key or "").encode()])
+
+
+def _payload(t, legacy=False):
+    fields = (t.get("policy"), t.get("merkle_root"), t.get("hash_chain_commitment"),
+              t.get("sealed", False), t.get("expires"))
+    if legacy:
+        return _legacy_payload(*fields)
+    return signing_payload(*fields, t.get("pop_key"))
+
+
+def _canonical(value):
+    if value is None:
+        return "null"
+    if type(value) is bool:
+        return "true" if value else "false"
+    if type(value) is str:
+        escaped = re.sub(r'["\\\x00-\x1f]', lambda m: "\\" + m[0] if m[0] in '"\\'
+                         else f"\\u{ord(m[0]):04x}", value)
+        return '"' + escaped + '"'
+    if type(value) in (int, float) and abs(value) <= 9007199254740991 and int(value) == value:
+        return str(int(value))
+    if type(value) is list:
+        return "[" + ",".join(map(_canonical, value)) + "]"
+    if type(value) is dict and all(type(k) is str for k in value):
+        return "{" + ",".join(_canonical(k) + ":" + _canonical(value[k])
+                              for k in sorted(value)) + "}"
+    raise ValueError("request cannot be canonicalized")
+
+
+def canonical_request(req: dict) -> bytes:
+    """Encode the JSON request with Unicode key order and safe integers."""
+    if type(req) is not dict:
+        raise ValueError("request cannot be canonicalized")
+    try:
+        return _canonical(req).encode()
+    except (UnicodeError, RecursionError) as exc:
+        raise ValueError("request cannot be canonicalized") from exc
+
+
+def _proof(payload, req, challenge):
+    if not isinstance(challenge, str) or not challenge or "\0" in challenge:
+        raise ValueError("PoP binding requires challenge")
+    try:
+        nonce = challenge.encode()
+    except UnicodeError as exc:
+        raise ValueError("PoP binding requires challenge") from exc
+    return sha256(b"\0".join([b"agent-safe-pop", b"0.3.0", sha256(payload).hex().encode(),
+                              sha256(canonical_request(req)).hex().encode(), nonce]))
+
+
+def create_presentation_signature(token, agent_private_key_hex, req, challenge) -> str:
+    digest = _proof(_payload(token), req, challenge)
+    if not _key(agent_private_key_hex):
+        raise ValueError("invalid private key")
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    key = Ed25519PrivateKey.from_private_bytes(bytes.fromhex(agent_private_key_hex))
+    return key.sign(digest).hex()
 
-    payload = signing_payload(
-        token["policy"],
-        token.get("merkle_root"),
-        token.get("hash_chain_commitment"),
-        token.get("sealed", False),
-        token.get("expires"),
-    )
-    pop_payload = sha256(payload)
 
-    seed = bytes.fromhex(agent_private_key_hex)
-    private_key = Ed25519PrivateKey.from_private_bytes(seed)
-    sig = private_key.sign(pop_payload)
-    return sig.hex()
+def _verify(message, signature, key):
+    if not isinstance(signature, str) or not re.fullmatch(r"[a-fA-F0-9]{128}", signature):
+        return False
+    try:
+        return verify_ed25519(message, signature, key)
+    except RuntimeError:
+        return False
 
 
 def mint(
@@ -106,6 +150,9 @@ def mint(
 
     Requires the `cryptography` package.
     """
+    payload = signing_payload(policy, merkle_root, hash_chain_commitment, sealed, expires, pop_key)
+    if not _key(private_key_hex):
+        raise ValueError("invalid private key")
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
@@ -113,11 +160,10 @@ def mint(
     private_key = Ed25519PrivateKey.from_private_bytes(seed)
     pub_bytes = private_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
 
-    payload = signing_payload(policy, merkle_root, hash_chain_commitment, sealed, expires)
     signature = private_key.sign(payload)
 
     token = {
-        "version": "0.2.0",
+        "version": "0.3.0",
         "policy": policy.strip(),
         "sealed": sealed,
         "public_key": pub_bytes.hex(),
@@ -139,11 +185,14 @@ def verify_token(
     token: dict | str,
     req: dict[str, Any],
     *,
+    trusted_keys: list[str],
     vars: Optional[dict[str, Any]] = None,
     per_day_count: Any = None,
     crypto: Optional[dict] = None,
     now: Optional[str] = None,
     presentation_signature: Optional[str] = None,
+    challenge: Optional[str] = None,
+    allow_legacy_bearer: bool = False,
 ) -> dict[str, Any]:
     """Verify a token's signature and evaluate its policy.
 
@@ -158,11 +207,41 @@ def verify_token(
     Returns:
         {"allow": bool, "sealed": bool, "error": str | None}
     """
-    if isinstance(token, str):
-        token = json.loads(token)
+    sealed = False
 
-    t = token
-    sealed = t.get("sealed", False)
+    def refuse(error):
+        return {"allow": False, "sealed": sealed, "error": error}
+
+    if not isinstance(trusted_keys, (list, tuple)) or not trusted_keys:
+        return refuse("no trusted keys")
+    try:
+        t = json.loads(token) if isinstance(token, str) else token
+    except (ValueError, RecursionError):
+        return refuse("unsupported token version")
+    if not isinstance(t, dict) or t.get("version") not in ("0.2.0", "0.3.0"):
+        return refuse("unsupported token version")
+    sealed = t.get("sealed") is True
+    holder = t.get("pop_key")
+    legacy = t["version"] == "0.2.0"
+    if legacy:
+        if isinstance(holder, str) and holder:
+            return refuse("legacy token names a holder")
+        if allow_legacy_bearer is not True:
+            return refuse("legacy token refused")
+
+    issuer = t.get("public_key")
+    trusted = next((k for k in trusted_keys if _key(k) and _key(issuer)
+                    and k.lower() == issuer.lower()), None)
+    if trusted is None:
+        return refuse("untrusted issuer key")
+    if holder is not None and not isinstance(holder, str):
+        return refuse("invalid signature")
+    try:
+        payload = _payload(t, legacy)
+    except ValueError:
+        return refuse("invalid signature")
+    if not _verify(payload, t.get("signature"), trusted):
+        return refuse("invalid signature")
 
     # Check expiration
     if t.get("expires"):
@@ -175,24 +254,15 @@ def verify_token(
         if current > exp:
             return {"allow": False, "sealed": sealed, "error": "token expired"}
 
-    # Verify signature over full token envelope
-    payload = signing_payload(
-        t["policy"],
-        t.get("merkle_root"),
-        t.get("hash_chain_commitment"),
-        sealed,
-        t.get("expires"),
-    )
-    if not verify_ed25519(payload, t["signature"], t["public_key"]):
-        return {"allow": False, "sealed": sealed, "error": "invalid signature"}
-
-    # PoP binding: if token has pop_key, require and verify presentation signature
-    if t.get("pop_key"):
+    if holder:
         if not presentation_signature:
-            return {"allow": False, "sealed": sealed, "error": "PoP binding requires presentation signature"}
-        pop_payload = sha256(payload)
-        if not verify_ed25519(pop_payload, presentation_signature, t["pop_key"]):
-            return {"allow": False, "sealed": sealed, "error": "invalid presentation signature"}
+            return refuse("PoP binding requires presentation signature")
+        try:
+            digest = _proof(payload, req, challenge)
+        except ValueError as exc:
+            return refuse(str(exc))
+        if not _verify(digest, presentation_signature, holder):
+            return refuse("invalid presentation signature")
 
     # Parse and evaluate
     ast = parse(t["policy"])

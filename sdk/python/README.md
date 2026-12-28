@@ -53,3 +53,19 @@ pytest tests/ -v
 - Python 3.10+
 - Zero runtime dependencies for core evaluator
 - `cryptography` package optional for real Ed25519 verification
+
+## Token verification
+
+Configure trusted issuer keys independently of the token. For a holder-bound
+token, issue a fresh unpredictable challenge and accept it only once.
+
+~~~python
+from spl import create_presentation_signature, verify_token
+
+# Holder
+proof = create_presentation_signature(token, holder_private_key, request, challenge)
+
+# Verifier
+result = verify_token(token, request, trusted_keys=[issuer_public_key],
+                      presentation_signature=proof, challenge=challenge)
+~~~

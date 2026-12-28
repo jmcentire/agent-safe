@@ -117,7 +117,7 @@ pip install agent-safe-spl[crypto] # + Ed25519 signing
 from spl import mint, verify_token, generate_keypair
 pub, priv = generate_keypair()
 token = mint(policy, priv, expires="2027-01-01T00:00:00Z")
-result = verify_token(token, request, vars={"allowed_recipients": [...]})
+result = verify_token(token, request, trusted_keys=[pub], vars={"allowed_recipients": [...]})
 ```
 
 ### Rust
