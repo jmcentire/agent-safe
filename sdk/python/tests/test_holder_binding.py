@@ -152,7 +152,7 @@ class ProofVectors(unittest.TestCase):
         case = VECTORS["proof_cases"][0]
         req = json.loads(case["request_json"])
         req["amount"] = 12.5
-        with self.assertRaises(Exception):
+        with self.assertRaises(ValueError):
             create_presentation_signature(
                 case["token"], case["holder_seed_hex"], req, case["challenge"]
             )
@@ -252,11 +252,11 @@ class MintAndVerifyApi(unittest.TestCase):
         self.assertEqual(result.get("error"), "untrusted issuer key")
 
     def test_mint_fails_when_policy_contains_nul(self):
-        with self.assertRaises(Exception):
+        with self.assertRaises(ValueError):
             mint(self.POLICY + "\x00(or)", KEYS["issuer_primary"]["seed_hex"])
 
     def test_mint_fails_when_pop_key_contains_nul(self):
-        with self.assertRaises(Exception):
+        with self.assertRaises(ValueError):
             mint(
                 self.POLICY,
                 KEYS["issuer_primary"]["seed_hex"],
@@ -264,7 +264,7 @@ class MintAndVerifyApi(unittest.TestCase):
             )
 
     def test_mint_fails_when_expires_contains_nul(self):
-        with self.assertRaises(Exception):
+        with self.assertRaises(ValueError):
             mint(
                 self.POLICY,
                 KEYS["issuer_primary"]["seed_hex"],
@@ -272,7 +272,7 @@ class MintAndVerifyApi(unittest.TestCase):
             )
 
     def test_mint_fails_when_merkle_root_contains_nul(self):
-        with self.assertRaises(Exception):
+        with self.assertRaises(ValueError):
             mint(self.POLICY, KEYS["issuer_primary"]["seed_hex"], merkle_root="ab\x00cd")
 
     def test_holder_bound_token_refuses_nan_in_request(self):
