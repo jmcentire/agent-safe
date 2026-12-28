@@ -187,8 +187,11 @@ public class Token
             ValidKey(key) && string.Equals(key, token.PublicKey, StringComparison.OrdinalIgnoreCase));
         if (issuer is null) return Refuse("untrusted issuer key");
 
-        // This SDK has no built-in Ed25519 provider.
         var verify = options.Ed25519Verify;
+#if AGENTSAFE_ED25519
+        verify ??= static (message, signatureBytes, publicKey) =>
+            Crypto.VerifyEd25519(message, Convert.ToHexString(signatureBytes), Convert.ToHexString(publicKey));
+#endif
         if (verify is null) return Refuse("signature verification unavailable");
         byte[] payload;
         try

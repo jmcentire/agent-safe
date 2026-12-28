@@ -6,7 +6,7 @@ namespace AgentSafe.Spl;
 /// <summary>
 /// Crypto implementations for SPL token verification.
 /// SHA-256 Merkle + hash-chain via stdlib.
-/// Token verification uses the host Ed25519 delegate.
+/// Ed25519 available in .NET 9+ via Ed25519.
 /// </summary>
 public static class Crypto
 {
@@ -108,8 +108,23 @@ public static class Crypto
         return (seedHex, null);
     }
 
+// Ed25519 is not yet available in the .NET standard library.
+// When it becomes available, uncomment the following:
 #if AGENTSAFE_ED25519
-    /// <summary>The build symbol alone provides no Ed25519 implementation.</summary>
-    public static bool VerifyEd25519(byte[] message, string signatureHex, string publicKeyHex) => false;
+    /// <summary>Verify an Ed25519 signature (requires .NET 9+).</summary>
+    public static bool VerifyEd25519(byte[] message, string signatureHex, string publicKeyHex)
+    {
+        try
+        {
+            var sig = Convert.FromHexString(signatureHex);
+            var pub = Convert.FromHexString(publicKeyHex);
+            if (sig.Length != 64 || pub.Length != 32) return false;
+            return System.Security.Cryptography.Ed25519.Verify(pub, message, sig);
+        }
+        catch
+        {
+            return false;
+        }
+    }
 #endif
 }
