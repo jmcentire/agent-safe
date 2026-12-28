@@ -15,6 +15,9 @@ var errCanonical = errors.New("request cannot be canonicalized")
 
 // CanonicalRequest encodes the request as the UTF-8 JSON used in a holder proof.
 func CanonicalRequest(req map[string]any) ([]byte, error) {
+	if req == nil {
+		return []byte("{}"), nil
+	}
 	var out strings.Builder
 	if err := writeCanonical(&out, req, make(map[uintptr]bool)); err != nil {
 		return nil, err
