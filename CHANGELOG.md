@@ -4,7 +4,7 @@
 
 ### Breaking changes
 
-- Token format 0.3.0 includes the holder key in the issuer signature. Re-mint existing tokens. Verifiers reject 0.2.0 by default. The legacy bearer option admits only tokens without a non-null holder key.
+- Token format 0.3.0 includes the holder key in the issuer signature. Re-mint existing tokens. Verifiers reject 0.2.0 by default. The legacy bearer option admits only tokens with an absent, null or empty-string `pop_key`.
 - Pass trusted issuer public keys from verifier configuration on every verification. C# builds without Ed25519 support refuse verification.
 - For holder-bound tokens, issue a fresh unpredictable challenge per presentation and accept it only once. Pass the same request and challenge to proof creation and verification. Use integer minor units or strings for fractional amounts.
 

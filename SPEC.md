@@ -146,7 +146,9 @@ Mint sets `version` to `"0.3.0"`. Encode the following eight fields as UTF-8 wit
 "agent-safe-token" \0 "0.3.0" \0 policy \0 merkle_root \0 hash_chain_commitment \0 sealed_flag \0 expires \0 pop_key
 ```
 
-Trim leading and trailing whitespace from the policy source. Preserve internal whitespace and comments. Encode `sealed_flag` as `"1"` when sealed and `"0"` otherwise. Use the exact strings for `merkle_root`, `hash_chain_commitment`, `expires` and `pop_key`, substituting an empty string for each absent field. A holder's `pop_key` is a 32-byte Ed25519 public key in 64 hex characters. Preserve its hex case in the payload.
+Trim leading and trailing whitespace from the policy source. Preserve internal whitespace and comments. Encode `sealed_flag` as `"1"` when sealed and `"0"` otherwise. Use the exact strings for `merkle_root`, `hash_chain_commitment`, `expires` and `pop_key`, substituting an empty string for each absent field. For both versions, a token names a holder only when `pop_key` is a non-empty string. An absent, null or empty-string `pop_key` means the token is a bearer token. In 0.3.0 these three cases all encode an empty final field.
+
+A holder's `pop_key` is a 32-byte Ed25519 public key in 64 hex characters. Preserve its hex case in the payload.
 
 A NUL in any field makes minting fail and verification return `invalid signature`.
 
@@ -161,7 +163,7 @@ policy \0 merkle_root \0 hash_chain_commitment \0 sealed_flag \0 expires
 The caller supplies the token, request, trusted issuer public keys and verification options. Stop at the first failed check in this order.
 
 1. Refuse a missing or empty list of trusted keys with `no trusted keys`. There are no built-in keys.
-2. Accept only versions `0.3.0` and `0.2.0`. A missing or unknown version yields `unsupported token version`. For 0.2.0, any non-null `pop_key`, including an empty string, yields `legacy token names a holder` regardless of options. Otherwise return `legacy token refused` unless the caller explicitly enables legacy bearer verification (off by default).
+2. Accept only versions `0.3.0` and `0.2.0`. A missing or unknown version yields `unsupported token version`. For 0.2.0, a non-empty string in `pop_key` yields `legacy token names a holder` regardless of options. For an absent, null or empty-string `pop_key`, return `legacy token refused` unless the caller explicitly enables legacy bearer verification (off by default).
 3. Match the token's `public_key` to a trusted issuer key by decoded bytes, ignoring hex case. A missing or unmatched key yields `untrusted issuer key`.
 4. Verify the issuer signature with the matched trusted key over the version-specific signing payload. Failure yields `invalid signature`. C# builds without Ed25519 support return `signature verification unavailable`. No build may allow a request without a verified issuer signature.
 5. Check expiry and refuse expired tokens with `token expired`.
@@ -306,11 +308,11 @@ proof_text = "agent-safe-pop" \0 "0.3.0" \0 hex(SHA-256(signed_text)) \0 hex(SHA
 presentation_signature = hex(Ed25519.sign(holder_private_key, SHA-256(proof_text)))
 ```
 
-The verifier receives the presentation signature and the challenge the host issued.
+The verifier receives the presentation signature and the challenge the host issued. Stop at the first failure in this order.
 
-1. A missing signature yields `PoP binding requires presentation signature`.
+1. A missing or empty presentation signature yields `PoP binding requires presentation signature`.
 2. A missing, empty or NUL-containing challenge yields `PoP binding requires challenge`.
-3. Canonicalize the request and reconstruct the proof text.
+3. Canonicalize the request. Failure yields `request cannot be canonicalized`. Reconstruct the proof text on success.
 4. Verify the presentation signature over SHA-256 of the proof text using the signed `pop_key`. Failure yields `invalid presentation signature`.
 
 **Policy-level DPoP (advanced):**
