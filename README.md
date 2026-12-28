@@ -94,7 +94,7 @@ For comparison, an OPA REST call typically takes 1-5 ms (network + evaluation). 
 npm install agent-safe-spl
 ```
 ```typescript
-import { mint, verifyToken, generateKeypair } from 'agent-safe-spl';
+import { mint, verifyToken, generateKeypair } from 'agent-safe-spl/token';
 const { publicKey, privateKey } = generateKeypair();
 const token = mint(policy, privateKey);
 const result = verifyToken(token, request, { trustedKeys: [publicKey] });

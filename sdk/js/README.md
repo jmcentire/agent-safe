@@ -17,7 +17,7 @@ Configure trusted issuer keys independently of the token. The host must issue
 an unpredictable challenge for each presentation and accept it only once.
 
 ~~~typescript
-import { createPresentationSignature, verifyToken } from 'agent-safe-spl';
+import { createPresentationSignature, verifyToken } from 'agent-safe-spl/token';
 
 // Holder
 const presentationSignature = createPresentationSignature(token, holderPrivateKey, request, challenge);

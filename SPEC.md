@@ -181,7 +181,7 @@ On refusal, return a result with allow false and the exact error string. Java th
 - `create_presentation_signature(token, agent_private_key_hex, req, challenge) -> str`
 - `verify_token(token, req, *, trusted_keys, vars=None, per_day_count=None, crypto=None, now=None, presentation_signature=None, challenge=None, allow_legacy_bearer=False)`; `trusted_keys` has no default
 
-**TypeScript** (`token.ts`, exported from the package index)
+**TypeScript** (`token.ts`, available through the `agent-safe-spl/token` package export)
 - `signingPayload(policy, merkleRoot?, hashChainCommitment?, sealed?, expires?, popKey?)`
 - `canonicalRequest(req): Uint8Array` (throws)
 - `createPresentationSignature(token, agentPrivateKeyHex, req, challenge): string`
