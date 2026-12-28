@@ -106,8 +106,12 @@ go get github.com/jmcentire/agent-safe/sdk/go
 ```
 ```go
 import "github.com/jmcentire/agent-safe/sdk/go/spl"
-token, _ := spl.Mint(policy, privKeyHex, spl.MintOptions{})
-result := spl.VerifyToken(tokenJSON, req, spl.VerifyTokenOptions{Vars: vars})
+pub, priv := spl.GenerateKeypair()
+token, err := spl.Mint(policy, priv, spl.MintOptions{})
+if err != nil {
+    panic(err)
+}
+result := spl.VerifyTokenObj(token, req, spl.VerifyTokenOptions{TrustedKeys: []string{pub}, Vars: vars})
 ```
 
 ### Python
