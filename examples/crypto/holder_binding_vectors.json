@@ -1,0 +1,2075 @@
+{
+  "description": "Cross-SDK vectors for agent-safe token format 0.3.0 (holder binding). Written from the public contract, independently of every SDK. All keys and companies are made up. Regenerate with: node examples/crypto/generate_holder_binding_vectors.mjs",
+  "token_version": "0.3.0",
+  "notes": {
+    "private_keys": "seed_hex values are 32-byte Ed25519 seeds, as in ed25519_vectors.json.",
+    "request_json": "Requests are JSON text so that each SDK parses them itself (100 and 100.0 stay distinct inputs).",
+    "node_model": "true when the request has no object below the top level and so can be expressed as SPL nodes (Rust, Java, C#).",
+    "expected": "allow true: allowed. allow false with error null: the policy was evaluated and denied. allow false with an error: refused with exactly that contract error string.",
+    "check_order": "Cases in group check_order carry two faults on purpose; every other refused case has exactly one.",
+    "trusted_keys_null": "trusted_keys null means the caller supplied no list at all."
+  },
+  "keys": {
+    "issuer_primary": {
+      "label": "Northwind Ledger issuer key 1",
+      "role": "trusted issuer",
+      "seed_hex": "80cc96996cc44a8b2fd718df73134007035022f145aafdd306df3a5fb9c65fcb",
+      "public_key_hex": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+    },
+    "issuer_secondary": {
+      "label": "Northwind Ledger issuer key 2",
+      "role": "trusted issuer after rotation",
+      "seed_hex": "56b268a3664c8069d7362d8ffb3d3588aa05ebe4283516e1791c16dc604326d2",
+      "public_key_hex": "515320c3a3341056bcc1d25de54a500f6c0b4656956980ddf946d475faeb95be"
+    },
+    "issuer_untrusted": {
+      "label": "Greyfen Clearing issuer key",
+      "role": "issuer the verifier does not trust",
+      "seed_hex": "c097c822fe83cd95ae851e5088191d0cf2b5d0c547626fca70ffc90afa1c355b",
+      "public_key_hex": "1e3bce529b735a6072845ed3b1f002d22381835d4e78af43f757d8f568bcd246"
+    },
+    "holder": {
+      "label": "Tallis Freight purchasing agent",
+      "role": "holder named in the token",
+      "seed_hex": "7b12d1ab53d41e45f03cb7e8cc75a19fdbcca609a48acf257f77629e8ed02307",
+      "public_key_hex": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb"
+    },
+    "thief": {
+      "label": "Corvid Relay agent",
+      "role": "party that stole a token",
+      "seed_hex": "3ec8c65c17cad501bf2205c60f0745bb8196e4968d89eb9647258f5dcadc4bee",
+      "public_key_hex": "b3d93988d05c6bb55472d56ce62477667b93d1fb12a32b4727c681aeefe705db"
+    }
+  },
+  "signed_text_cases": [
+    {
+      "name": "bearer_minimal",
+      "claim": "Only a policy: every optional field is empty and sealed_flag is \"0\".",
+      "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+      "merkle_root": null,
+      "hash_chain_commitment": null,
+      "sealed": false,
+      "expires": null,
+      "pop_key": null,
+      "expected_hex": "6167656e742d736166652d746f6b656e00302e332e300028616e6420283d2028676574207265712022616374696f6e222920227061796d656e74732e637265617465222920283c3d2028676574207265712022616d6f756e74222920353030302929000000300000"
+    },
+    {
+      "name": "holder_minimal",
+      "claim": "The holder key is the eighth field, so it is covered by the issuer signature.",
+      "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+      "merkle_root": null,
+      "hash_chain_commitment": null,
+      "sealed": false,
+      "expires": null,
+      "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+      "expected_hex": "6167656e742d736166652d746f6b656e00302e332e300028616e6420283d2028676574207265712022616374696f6e222920227061796d656e74732e637265617465222920283c3d2028676574207265712022616d6f756e7422292035303030292900000030000039393233613733343738306266643834306561643136303162333938626661623934636333643435393537616532383933393630383665346433343734666662"
+    },
+    {
+      "name": "bearer_with_expires",
+      "claim": "expires is the seventh field.",
+      "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+      "merkle_root": null,
+      "hash_chain_commitment": null,
+      "sealed": false,
+      "expires": "2027-01-01T00:00:00Z",
+      "pop_key": null,
+      "expected_hex": "6167656e742d736166652d746f6b656e00302e332e300028616e6420283d2028676574207265712022616374696f6e222920227061796d656e74732e637265617465222920283c3d2028676574207265712022616d6f756e742229203530303029290000003000323032372d30312d30315430303a30303a30305a00"
+    },
+    {
+      "name": "holder_with_expires",
+      "claim": "expires and pop_key are both signed.",
+      "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+      "merkle_root": null,
+      "hash_chain_commitment": null,
+      "sealed": false,
+      "expires": "2027-01-01T00:00:00Z",
+      "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+      "expected_hex": "6167656e742d736166652d746f6b656e00302e332e300028616e6420283d2028676574207265712022616374696f6e222920227061796d656e74732e637265617465222920283c3d2028676574207265712022616d6f756e742229203530303029290000003000323032372d30312d30315430303a30303a30305a0039393233613733343738306266643834306561643136303162333938626661623934636333643435393537616532383933393630383665346433343734666662"
+    },
+    {
+      "name": "sealed_only",
+      "claim": "sealed true writes \"1\" in the sixth field.",
+      "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+      "merkle_root": null,
+      "hash_chain_commitment": null,
+      "sealed": true,
+      "expires": null,
+      "pop_key": null,
+      "expected_hex": "6167656e742d736166652d746f6b656e00302e332e300028616e6420283d2028676574207265712022616374696f6e222920227061796d656e74732e637265617465222920283c3d2028676574207265712022616d6f756e74222920353030302929000000310000"
+    },
+    {
+      "name": "all_fields_bearer",
+      "claim": "All optional fields present, no holder: the text ends with an empty eighth field.",
+      "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+      "merkle_root": "9d65a74158ebfb1e987547afb42f7de71514e5f9c2d31bf1a2d5cf633693ad38",
+      "hash_chain_commitment": "f7c5880b8c04bd1fb571f872dbfbc57ea35d21da04e9d4514bd01843c854018b",
+      "sealed": true,
+      "expires": "2027-01-01T00:00:00Z",
+      "pop_key": null,
+      "expected_hex": "6167656e742d736166652d746f6b656e00302e332e300028616e6420283d2028676574207265712022616374696f6e222920227061796d656e74732e637265617465222920283c3d2028676574207265712022616d6f756e7422292035303030292900396436356137343135386562666231653938373534376166623432663764653731353134653566396332643331626631613264356366363333363933616433380066376335383830623863303462643166623537316638373264626662633537656133356432316461303465396434353134626430313834336338353430313862003100323032372d30312d30315430303a30303a30305a00"
+    },
+    {
+      "name": "all_fields_holder",
+      "claim": "All eight fields populated, in contract order.",
+      "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+      "merkle_root": "9d65a74158ebfb1e987547afb42f7de71514e5f9c2d31bf1a2d5cf633693ad38",
+      "hash_chain_commitment": "f7c5880b8c04bd1fb571f872dbfbc57ea35d21da04e9d4514bd01843c854018b",
+      "sealed": true,
+      "expires": "2027-01-01T00:00:00Z",
+      "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+      "expected_hex": "6167656e742d736166652d746f6b656e00302e332e300028616e6420283d2028676574207265712022616374696f6e222920227061796d656e74732e637265617465222920283c3d2028676574207265712022616d6f756e7422292035303030292900396436356137343135386562666231653938373534376166623432663764653731353134653566396332643331626631613264356366363333363933616433380066376335383830623863303462643166623537316638373264626662633537656133356432316461303465396434353134626430313834336338353430313862003100323032372d30312d30315430303a30303a30305a0039393233613733343738306266643834306561643136303162333938626661623934636333643435393537616532383933393630383665346433343734666662"
+    },
+    {
+      "name": "merkle_root_only",
+      "claim": "merkle_root is the fourth field and is not confused with hash_chain_commitment.",
+      "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+      "merkle_root": "9d65a74158ebfb1e987547afb42f7de71514e5f9c2d31bf1a2d5cf633693ad38",
+      "hash_chain_commitment": null,
+      "sealed": false,
+      "expires": null,
+      "pop_key": null,
+      "expected_hex": "6167656e742d736166652d746f6b656e00302e332e300028616e6420283d2028676574207265712022616374696f6e222920227061796d656e74732e637265617465222920283c3d2028676574207265712022616d6f756e7422292035303030292900396436356137343135386562666231653938373534376166623432663764653731353134653566396332643331626631613264356366363333363933616433380000300000"
+    },
+    {
+      "name": "hash_chain_commitment_only",
+      "claim": "hash_chain_commitment is the fifth field and is not confused with merkle_root.",
+      "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+      "merkle_root": null,
+      "hash_chain_commitment": "f7c5880b8c04bd1fb571f872dbfbc57ea35d21da04e9d4514bd01843c854018b",
+      "sealed": false,
+      "expires": null,
+      "pop_key": null,
+      "expected_hex": "6167656e742d736166652d746f6b656e00302e332e300028616e6420283d2028676574207265712022616374696f6e222920227061796d656e74732e637265617465222920283c3d2028676574207265712022616d6f756e7422292035303030292900006637633538383062386330346264316662353731663837326462666263353765613335643231646130346539643435313462643031383433633835343031386200300000"
+    },
+    {
+      "name": "policy_whitespace_trimmed",
+      "claim": "Leading and trailing whitespace of the policy is not signed.",
+      "policy": " \n\t(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000)) \n ",
+      "merkle_root": null,
+      "hash_chain_commitment": null,
+      "sealed": false,
+      "expires": null,
+      "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+      "expected_hex": "6167656e742d736166652d746f6b656e00302e332e300028616e6420283d2028676574207265712022616374696f6e222920227061796d656e74732e637265617465222920283c3d2028676574207265712022616d6f756e7422292035303030292900000030000039393233613733343738306266643834306561643136303162333938626661623934636333643435393537616532383933393630383665346433343734666662"
+    },
+    {
+      "name": "policy_non_ascii",
+      "claim": "The text is UTF-8: non-ASCII policy characters are written as their UTF-8 bytes.",
+      "policy": "(= (get req \"payee\") \"Zoë Müller 株式会社 😀\")",
+      "merkle_root": null,
+      "hash_chain_commitment": null,
+      "sealed": false,
+      "expires": null,
+      "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+      "expected_hex": "6167656e742d736166652d746f6b656e00302e332e3000283d20286765742072657120227061796565222920225a6fc3ab204dc3bc6c6c657220e6a0aae5bc8fe4bc9ae7a4be20f09f9880222900000030000039393233613733343738306266643834306561643136303162333938626661623934636333643435393537616532383933393630383665346433343734666662"
+    }
+  ],
+  "canonical_request_cases": [
+    {
+      "name": "keys_sorted",
+      "claim": "Object members are sorted by key.",
+      "request_json": "{\"b\":1,\"a\":2}",
+      "node_model": true,
+      "expected_utf8": "{\"a\":2,\"b\":1}",
+      "expected_hex": "7b2261223a322c2262223a317d"
+    },
+    {
+      "name": "whitespace_removed",
+      "claim": "No whitespace is written between tokens; whitespace inside strings is kept.",
+      "request_json": "{ \"payee\" : \"Tallis  Freight\" ,\n\t\"amount\" : 1250 }",
+      "node_model": true,
+      "expected_utf8": "{\"amount\":1250,\"payee\":\"Tallis  Freight\"}",
+      "expected_hex": "7b22616d6f756e74223a313235302c227061796565223a2254616c6c6973202046726569676874227d"
+    },
+    {
+      "name": "payment_request",
+      "claim": "A typical payment request.",
+      "request_json": "{\"reference\":\"NL-2026-0042\",\"payee\":\"Tallis Freight\",\"currency\":\"EUR\",\"amount\":1250,\"action\":\"payments.create\"}",
+      "node_model": true,
+      "expected_utf8": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "expected_hex": "7b22616374696f6e223a227061796d656e74732e637265617465222c22616d6f756e74223a313235302c2263757272656e6379223a22455552222c227061796565223a2254616c6c69732046726569676874222c227265666572656e6365223a224e4c2d323032362d30303432227d"
+    },
+    {
+      "name": "key_order_at_depth",
+      "claim": "Sorting applies to objects at every depth, including objects inside arrays.",
+      "request_json": "{\"z\":{\"b\":[{\"d\":1,\"c\":2}],\"a\":null},\"a\":true}",
+      "node_model": false,
+      "expected_utf8": "{\"a\":true,\"z\":{\"a\":null,\"b\":[{\"c\":2,\"d\":1}]}}",
+      "expected_hex": "7b2261223a747275652c227a223a7b2261223a6e756c6c2c2262223a5b7b2263223a322c2264223a317d5d7d7d"
+    },
+    {
+      "name": "array_order_kept",
+      "claim": "Array elements keep their order, at every depth.",
+      "request_json": "{\"items\":[3,1,2,[\"b\",\"a\"],[]]}",
+      "node_model": true,
+      "expected_utf8": "{\"items\":[3,1,2,[\"b\",\"a\"],[]]}",
+      "expected_hex": "7b226974656d73223a5b332c312c322c5b2262222c2261225d2c5b5d5d7d"
+    },
+    {
+      "name": "key_prefixes_and_case",
+      "claim": "The empty key sorts first, uppercase before lowercase, a prefix before its extension.",
+      "request_json": "{\"ab\":1,\"a\":2,\"\":3,\"B\":4}",
+      "node_model": true,
+      "expected_utf8": "{\"\":3,\"B\":4,\"a\":2,\"ab\":1}",
+      "expected_hex": "7b22223a332c2242223a342c2261223a322c226162223a317d"
+    },
+    {
+      "name": "code_point_order_not_utf16_order",
+      "claim": "U+FB01 sorts before U+1F600 (code point order); in UTF-16 code unit order it would sort after.",
+      "request_json": "{\"😀\":1,\"ﬁ\":2}",
+      "node_model": true,
+      "expected_utf8": "{\"ﬁ\":2,\"😀\":1}",
+      "expected_hex": "7b22efac81223a322c22f09f9880223a317d"
+    },
+    {
+      "name": "code_point_order_escaped_input",
+      "claim": "The same keys written as JSON escapes give the same bytes.",
+      "request_json": "{\"\\ud83d\\ude00\":1,\"\\ufb01\":2}",
+      "node_model": true,
+      "expected_utf8": "{\"ﬁ\":2,\"😀\":1}",
+      "expected_hex": "7b22efac81223a322c22f09f9880223a317d"
+    },
+    {
+      "name": "control_characters_escaped",
+      "claim": "U+0000 to U+001F are written as \\u00xx in lowercase hex, never as \\n, \\t, \\b, \\f or \\r; U+007F and space are literal.",
+      "request_json": "{\"s\":\"\\u0000\\u0001\\b\\t\\n\\f\\r\\u001F\\u007f \"}",
+      "node_model": true,
+      "expected_utf8": "{\"s\":\"\\u0000\\u0001\\u0008\\u0009\\u000a\\u000c\\u000d\\u001f \"}",
+      "expected_hex": "7b2273223a225c75303030305c75303030315c75303030385c75303030395c75303030615c75303030635c75303030645c75303031667f20227d"
+    },
+    {
+      "name": "quote_and_backslash_escaped",
+      "claim": "Only the quote and the backslash get a short escape; slash, <, > and & are literal.",
+      "request_json": "{\"s\":\"say \\\"hi\\\" \\\\ \\/ <&>\"}",
+      "node_model": true,
+      "expected_utf8": "{\"s\":\"say \\\"hi\\\" \\\\ / <&>\"}",
+      "expected_hex": "7b2273223a22736179205c2268695c22205c5c202f203c263e227d"
+    },
+    {
+      "name": "non_ascii_literal",
+      "claim": "Non-ASCII text is written literally as UTF-8, including U+2028 and characters beyond the BMP.",
+      "request_json": "{\"payee\":\"Zo\\u00eb Müller 株式会社 \\u2028 😀\"}",
+      "node_model": true,
+      "expected_utf8": "{\"payee\":\"Zoë Müller 株式会社   😀\"}",
+      "expected_hex": "7b227061796565223a225a6fc3ab204dc3bc6c6c657220e6a0aae5bc8fe4bc9ae7a4be20e280a820f09f9880227d"
+    },
+    {
+      "name": "keys_escaped_but_sorted_unescaped",
+      "claim": "Keys are escaped like any string, and sorted by their own code points, not by their escaped text.",
+      "request_json": "{\"!\":1,\"\\u0001\":2,\"\\\"\":3}",
+      "node_model": true,
+      "expected_utf8": "{\"\\u0001\":2,\"!\":1,\"\\\"\":3}",
+      "expected_hex": "7b225c7530303031223a322c2221223a312c225c22223a337d"
+    },
+    {
+      "name": "integer_100",
+      "claim": "100 is written as 100.",
+      "request_json": "{\"amount\":100}",
+      "node_model": true,
+      "expected_utf8": "{\"amount\":100}",
+      "expected_hex": "7b22616d6f756e74223a3130307d"
+    },
+    {
+      "name": "float_100_point_0",
+      "claim": "100.0 is the same request as 100.",
+      "request_json": "{\"amount\":100.0}",
+      "node_model": true,
+      "expected_utf8": "{\"amount\":100}",
+      "expected_hex": "7b22616d6f756e74223a3130307d"
+    },
+    {
+      "name": "number_spellings",
+      "claim": "Integer values are written in plain decimal however they were spelled; negative zero is 0.",
+      "request_json": "{\"a\":1e2,\"b\":1E+2,\"c\":1000e-1,\"d\":-0,\"e\":-0.0,\"f\":0,\"g\":-7,\"h\":9.007199254740991e15}",
+      "node_model": true,
+      "expected_utf8": "{\"a\":100,\"b\":100,\"c\":100,\"d\":0,\"e\":0,\"f\":0,\"g\":-7,\"h\":9007199254740991}",
+      "expected_hex": "7b2261223a3130302c2262223a3130302c2263223a3130302c2264223a302c2265223a302c2266223a302c2267223a2d372c2268223a393030373139393235343734303939317d"
+    },
+    {
+      "name": "integer_limit",
+      "claim": "Magnitude 9007199254740991 is allowed, positive and negative.",
+      "request_json": "{\"max\":9007199254740991,\"min\":-9007199254740991}",
+      "node_model": true,
+      "expected_utf8": "{\"max\":9007199254740991,\"min\":-9007199254740991}",
+      "expected_hex": "7b226d6178223a393030373139393235343734303939312c226d696e223a2d393030373139393235343734303939317d"
+    },
+    {
+      "name": "literals",
+      "claim": "true, false and null are written as such.",
+      "request_json": "{\"t\":true,\"f\":false,\"n\":null}",
+      "node_model": true,
+      "expected_utf8": "{\"f\":false,\"n\":null,\"t\":true}",
+      "expected_hex": "7b2266223a66616c73652c226e223a6e756c6c2c2274223a747275657d"
+    },
+    {
+      "name": "empty_request",
+      "claim": "An empty request is {}.",
+      "request_json": "{}",
+      "node_model": true,
+      "expected_utf8": "{}",
+      "expected_hex": "7b7d"
+    },
+    {
+      "name": "empty_values",
+      "claim": "Empty string, empty array and empty object are kept.",
+      "request_json": "{\"s\":\"\",\"a\":[],\"o\":{}}",
+      "node_model": false,
+      "expected_utf8": "{\"a\":[],\"o\":{},\"s\":\"\"}",
+      "expected_hex": "7b2261223a5b5d2c226f223a7b7d2c2273223a22227d"
+    }
+  ],
+  "canonical_request_rejections": [
+    {
+      "name": "fraction",
+      "claim": "A fractional number cannot be canonicalized.",
+      "request_json": "{\"amount\":12.5}",
+      "node_model": true
+    },
+    {
+      "name": "small_fraction",
+      "claim": "A fraction below one cannot be canonicalized.",
+      "request_json": "{\"amount\":0.1}",
+      "node_model": true
+    },
+    {
+      "name": "tiny_fraction_exponent",
+      "claim": "A fraction written with an exponent cannot be canonicalized.",
+      "request_json": "{\"amount\":1e-7}",
+      "node_model": true
+    },
+    {
+      "name": "one_over_the_limit",
+      "claim": "9007199254740992 is over the integer limit.",
+      "request_json": "{\"amount\":9007199254740992}",
+      "node_model": true
+    },
+    {
+      "name": "one_under_the_negative_limit",
+      "claim": "-9007199254740992 is over the integer limit in magnitude.",
+      "request_json": "{\"amount\":-9007199254740992}",
+      "node_model": true
+    },
+    {
+      "name": "huge_number",
+      "claim": "1e300 is over the integer limit.",
+      "request_json": "{\"amount\":1e300}",
+      "node_model": true
+    },
+    {
+      "name": "fraction_in_nested_array",
+      "claim": "A fraction is refused at depth inside arrays.",
+      "request_json": "{\"items\":[1,[2,0.5]]}",
+      "node_model": true
+    },
+    {
+      "name": "fraction_in_nested_object",
+      "claim": "A fraction is refused at depth inside objects.",
+      "request_json": "{\"items\":[1,2,{\"price\":0.5}]}",
+      "node_model": false
+    }
+  ],
+  "proof_cases": [
+    {
+      "name": "payment_request",
+      "claim": "The proof for a holder-bound token, a request and a challenge.",
+      "issuer_seed_hex": "80cc96996cc44a8b2fd718df73134007035022f145aafdd306df3a5fb9c65fcb",
+      "holder_seed_hex": "7b12d1ab53d41e45f03cb7e8cc75a19fdbcca609a48acf257f77629e8ed02307",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "node_model": true,
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "signed_text_sha256": "686b8fdd00c525deab26a1e6e20d47872307ab16cb732d91f80eee0d51ae057b",
+      "canonical_request_sha256": "4d26d6d9344ab1a98a488c3026297957f0c75f6c6c4a27e92928fc44088dd014",
+      "proof_text_hex": "6167656e742d736166652d706f7000302e332e3000363836623866646430306335323564656162323661316536653230643437383732333037616231366362373332643931663830656565306435316165303537620034643236643664393334346162316139386134383863333032363239373935376630633735663663366334613237653932393238666334343038386464303134006e772d6368616c6c656e67652d37663361396335326531623034643638",
+      "expected_presentation_signature": "4f9e5158addb17780799759ca799ae7f1e340bab163c69430b7b0efef8de49faba366cd160b25ba53ae39915e8ab011a748b549b6359e39243a827014759df03"
+    },
+    {
+      "name": "request_field_changed",
+      "claim": "Changing one request field changes the proof.",
+      "issuer_seed_hex": "80cc96996cc44a8b2fd718df73134007035022f145aafdd306df3a5fb9c65fcb",
+      "holder_seed_hex": "7b12d1ab53d41e45f03cb7e8cc75a19fdbcca609a48acf257f77629e8ed02307",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1251,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "node_model": true,
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "signed_text_sha256": "686b8fdd00c525deab26a1e6e20d47872307ab16cb732d91f80eee0d51ae057b",
+      "canonical_request_sha256": "39bc1259b62e5972cb23fc095d185532d74814f69d5cf01e51b25bf1640afc16",
+      "proof_text_hex": "6167656e742d736166652d706f7000302e332e3000363836623866646430306335323564656162323661316536653230643437383732333037616231366362373332643931663830656565306435316165303537620033396263313235396236326535393732636232336663303935643138353533326437343831346636396435636630316535316232356266313634306166633136006e772d6368616c6c656e67652d37663361396335326531623034643638",
+      "expected_presentation_signature": "c19366d91abb7c256284159a1fece630e679ddc68a0fecf9f16a1ea8881e9e72cc30927b86bbc2c3ce759b387b5f3e2c11ca1b4edacb9ba24018fc08e814420e"
+    },
+    {
+      "name": "challenge_changed",
+      "claim": "Changing the challenge changes the proof.",
+      "issuer_seed_hex": "80cc96996cc44a8b2fd718df73134007035022f145aafdd306df3a5fb9c65fcb",
+      "holder_seed_hex": "7b12d1ab53d41e45f03cb7e8cc75a19fdbcca609a48acf257f77629e8ed02307",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "node_model": true,
+      "challenge": "nw-challenge-0b91d4aa37c2e5f6",
+      "signed_text_sha256": "686b8fdd00c525deab26a1e6e20d47872307ab16cb732d91f80eee0d51ae057b",
+      "canonical_request_sha256": "4d26d6d9344ab1a98a488c3026297957f0c75f6c6c4a27e92928fc44088dd014",
+      "proof_text_hex": "6167656e742d736166652d706f7000302e332e3000363836623866646430306335323564656162323661316536653230643437383732333037616231366362373332643931663830656565306435316165303537620034643236643664393334346162316139386134383863333032363239373935376630633735663663366334613237653932393238666334343038386464303134006e772d6368616c6c656e67652d30623931643461613337633265356636",
+      "expected_presentation_signature": "09d9467f8a5d6bfd765f0b8095c3e7c0216e99e905f1d3c15d67b400e24f27c9ce50fe6b5fd17e6b42748e925854d73b437aebfef7c9801e4f24c12781a9890c"
+    },
+    {
+      "name": "other_token_same_holder",
+      "claim": "A different token for the same holder gives a different proof.",
+      "issuer_seed_hex": "80cc96996cc44a8b2fd718df73134007035022f145aafdd306df3a5fb9c65fcb",
+      "holder_seed_hex": "7b12d1ab53d41e45f03cb7e8cc75a19fdbcca609a48acf257f77629e8ed02307",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 50000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "08f68c6542dc6a60fe6ef08a0783e1cbd2cd13292abbc41a0a7e9b8b4559b7b8a0227cfb7c74e5971c7dca4b3eff378221db53bb40539b40c954cd392512ee0a"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "node_model": true,
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "signed_text_sha256": "29a027b71ea4a1f6e8f4a5f07e96d9608dd1d556a9ee0410d7184770593fb50c",
+      "canonical_request_sha256": "4d26d6d9344ab1a98a488c3026297957f0c75f6c6c4a27e92928fc44088dd014",
+      "proof_text_hex": "6167656e742d736166652d706f7000302e332e3000323961303237623731656134613166366538663461356630376539366439363038646431643535366139656530343130643731383437373035393366623530630034643236643664393334346162316139386134383863333032363239373935376630633735663663366334613237653932393238666334343038386464303134006e772d6368616c6c656e67652d37663361396335326531623034643638",
+      "expected_presentation_signature": "ad3e670e8a7f72d8f165b9f376b2090f2870c5a25fa24e0d7b25104276221356bc75e516205086ef75f846f9559bd0ec374b64c73cc89246cde4ed42c75d4506"
+    },
+    {
+      "name": "request_members_reordered",
+      "claim": "Member order in the request does not change the proof.",
+      "issuer_seed_hex": "80cc96996cc44a8b2fd718df73134007035022f145aafdd306df3a5fb9c65fcb",
+      "holder_seed_hex": "7b12d1ab53d41e45f03cb7e8cc75a19fdbcca609a48acf257f77629e8ed02307",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"reference\":\"NL-2026-0042\",\"payee\":\"Tallis Freight\",\"currency\":\"EUR\",\"amount\":1250,\"action\":\"payments.create\"}",
+      "node_model": true,
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "signed_text_sha256": "686b8fdd00c525deab26a1e6e20d47872307ab16cb732d91f80eee0d51ae057b",
+      "canonical_request_sha256": "4d26d6d9344ab1a98a488c3026297957f0c75f6c6c4a27e92928fc44088dd014",
+      "proof_text_hex": "6167656e742d736166652d706f7000302e332e3000363836623866646430306335323564656162323661316536653230643437383732333037616231366362373332643931663830656565306435316165303537620034643236643664393334346162316139386134383863333032363239373935376630633735663663366334613237653932393238666334343038386464303134006e772d6368616c6c656e67652d37663361396335326531623034643638",
+      "expected_presentation_signature": "4f9e5158addb17780799759ca799ae7f1e340bab163c69430b7b0efef8de49faba366cd160b25ba53ae39915e8ab011a748b549b6359e39243a827014759df03"
+    },
+    {
+      "name": "amount_written_as_float",
+      "claim": "A request with amount 1250.0 has the same proof as one with amount 1250.",
+      "issuer_seed_hex": "80cc96996cc44a8b2fd718df73134007035022f145aafdd306df3a5fb9c65fcb",
+      "holder_seed_hex": "7b12d1ab53d41e45f03cb7e8cc75a19fdbcca609a48acf257f77629e8ed02307",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250.0,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "node_model": true,
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "signed_text_sha256": "686b8fdd00c525deab26a1e6e20d47872307ab16cb732d91f80eee0d51ae057b",
+      "canonical_request_sha256": "4d26d6d9344ab1a98a488c3026297957f0c75f6c6c4a27e92928fc44088dd014",
+      "proof_text_hex": "6167656e742d736166652d706f7000302e332e3000363836623866646430306335323564656162323661316536653230643437383732333037616231366362373332643931663830656565306435316165303537620034643236643664393334346162316139386134383863333032363239373935376630633735663663366334613237653932393238666334343038386464303134006e772d6368616c6c656e67652d37663361396335326531623034643638",
+      "expected_presentation_signature": "4f9e5158addb17780799759ca799ae7f1e340bab163c69430b7b0efef8de49faba366cd160b25ba53ae39915e8ab011a748b549b6359e39243a827014759df03"
+    },
+    {
+      "name": "non_ascii_request_and_challenge",
+      "claim": "Non-ASCII request text and challenge are hashed as UTF-8.",
+      "issuer_seed_hex": "80cc96996cc44a8b2fd718df73134007035022f145aafdd306df3a5fb9c65fcb",
+      "holder_seed_hex": "7b12d1ab53d41e45f03cb7e8cc75a19fdbcca609a48acf257f77629e8ed02307",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":300,\"payee\":\"Zoë Müller 株式会社\"}",
+      "node_model": true,
+      "challenge": "challenge-Ω-😀-42",
+      "signed_text_sha256": "686b8fdd00c525deab26a1e6e20d47872307ab16cb732d91f80eee0d51ae057b",
+      "canonical_request_sha256": "d114b5e664da903f7663fcb3a9996a49ddbb9b7e8f5f279c5ab0ac7da86f52bb",
+      "proof_text_hex": "6167656e742d736166652d706f7000302e332e3000363836623866646430306335323564656162323661316536653230643437383732333037616231366362373332643931663830656565306435316165303537620064313134623565363634646139303366373636336663623361393939366134396464626239623765386635663237396335616230616337646138366635326262006368616c6c656e67652dcea92df09f98802d3432",
+      "expected_presentation_signature": "3433fff8f9dc170a05f56a90f8187b5b193bdd4b7f445d65a40f7209c5744835c97d2a8d2d652eaeb198f7e41a8c2fc4c3b9afe4461970f5b6bcd77f6577ce0e"
+    },
+    {
+      "name": "nested_request",
+      "claim": "A request with nested objects is canonicalized at depth before hashing.",
+      "issuer_seed_hex": "80cc96996cc44a8b2fd718df73134007035022f145aafdd306df3a5fb9c65fcb",
+      "holder_seed_hex": "7b12d1ab53d41e45f03cb7e8cc75a19fdbcca609a48acf257f77629e8ed02307",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"route\":{\"to\":\"Rotterdam\",\"from\":\"Gdansk\",\"stops\":[{\"port\":\"Kiel\",\"order\":1}]}}",
+      "node_model": false,
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "signed_text_sha256": "686b8fdd00c525deab26a1e6e20d47872307ab16cb732d91f80eee0d51ae057b",
+      "canonical_request_sha256": "2f05e8e305dc5896526ba2633c72bd6872598670f36507506d52251d8fe3ae7d",
+      "proof_text_hex": "6167656e742d736166652d706f7000302e332e3000363836623866646430306335323564656162323661316536653230643437383732333037616231366362373332643931663830656565306435316165303537620032663035653865333035646335383936353236626132363333633732626436383732353938363730663336353037353036643532323531643866653361653764006e772d6368616c6c656e67652d37663361396335326531623034643638",
+      "expected_presentation_signature": "c22ecba974eb01422ada002111a122297c4758a2d2c0e76e605b2c3a2403875716338b5405a89faee84886a1126dfddaa4db8b3d6c0b748139740e86a9b5bc03"
+    }
+  ],
+  "verification_cases": [
+    {
+      "name": "bearer_valid",
+      "group": "positive",
+      "claim": "A valid 0.3.0 bearer token from a trusted issuer is allowed.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": true,
+        "error": null
+      }
+    },
+    {
+      "name": "holder_valid",
+      "group": "positive",
+      "claim": "A holder-bound token with the right proof, request and challenge is allowed.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": "4f9e5158addb17780799759ca799ae7f1e340bab163c69430b7b0efef8de49faba366cd160b25ba53ae39915e8ab011a748b549b6359e39243a827014759df03",
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": true,
+        "error": null
+      }
+    },
+    {
+      "name": "bearer_policy_denies",
+      "group": "positive",
+      "claim": "A valid bearer token whose policy says no is denied.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":9000,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": null
+      }
+    },
+    {
+      "name": "holder_policy_denies",
+      "group": "positive",
+      "claim": "A holder-bound token with a valid proof for a request the policy refuses is denied.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":9000,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": "898c258ed35fa45980a1c7511508675e92be8d3fdb40e5039ecd350c8945addbd24d5676b398dc45b30d5997f5eb3bb25ab188843b19c4fbe2d1f93b40895300",
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": null
+      }
+    },
+    {
+      "name": "rotation_token_signed_by_second_key",
+      "group": "positive",
+      "claim": "With two trusted keys, a token signed by the second is allowed.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "515320c3a3341056bcc1d25de54a500f6c0b4656956980ddf946d475faeb95be",
+        "signature": "830a759f01fd6a332b78cad524bf5ac881ff4ba2c29d8eaa0eddd7d7b3dbe06feb7e3613172560cce2f29f7743e19f12b649db517296b2e4a5f1a1f96bd3dd01"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "515320c3a3341056bcc1d25de54a500f6c0b4656956980ddf946d475faeb95be"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": true,
+        "error": null
+      }
+    },
+    {
+      "name": "rotation_token_signed_by_first_key",
+      "group": "positive",
+      "claim": "With two trusted keys, a token signed by the first is allowed.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "515320c3a3341056bcc1d25de54a500f6c0b4656956980ddf946d475faeb95be"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": true,
+        "error": null
+      }
+    },
+    {
+      "name": "trusted_key_uppercase_hex",
+      "group": "positive",
+      "claim": "Trusted keys are compared as bytes: an uppercase trusted key matches.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08FACD5469B25D6D0F8132A2787FE1614D62FE27FD8F155E034B67467C65C539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": true,
+        "error": null
+      }
+    },
+    {
+      "name": "token_public_key_uppercase_hex",
+      "group": "positive",
+      "claim": "Trusted keys are compared as bytes: an uppercase public_key in the token matches.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08FACD5469B25D6D0F8132A2787FE1614D62FE27FD8F155E034B67467C65C539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": true,
+        "error": null
+      }
+    },
+    {
+      "name": "bearer_ignores_supplied_proof",
+      "group": "positive",
+      "claim": "A bearer token ignores a supplied presentation signature and challenge.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": "009e5158addb17780799759ca799ae7f1e340bab163c69430b7b0efef8de49faba366cd160b25ba53ae39915e8ab011a748b549b6359e39243a827014759df03",
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": true,
+        "error": null
+      }
+    },
+    {
+      "name": "bearer_fractional_request",
+      "group": "positive",
+      "claim": "A bearer token does not canonicalize the request: a fractional amount is evaluated normally.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":12.5,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": true,
+        "error": null
+      }
+    },
+    {
+      "name": "policy_whitespace_trimmed",
+      "group": "positive",
+      "claim": "A token whose policy has surrounding whitespace verifies: the trimmed policy was signed.",
+      "token": {
+        "version": "0.3.0",
+        "policy": " \n\t(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000)) \n ",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": true,
+        "error": null
+      }
+    },
+    {
+      "name": "legacy_bearer_allowed_with_switch",
+      "group": "positive",
+      "claim": "A holderless 0.2.0 token is accepted when the caller switches on allow legacy bearer.",
+      "token": {
+        "version": "0.2.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "3b710df54ec16c21a043866fe3ebb83d16248b78b60156e48d4f625c0e0fca729a484d67e110e3c625cbc0b2465fbe0f76156866aaeff91a4147807d12d55b0b"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": true,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": true,
+        "error": null
+      }
+    },
+    {
+      "name": "legacy_bearer_null_pop_key_allowed_with_switch",
+      "group": "positive",
+      "claim": "A 0.2.0 token whose pop_key is JSON null names no holder.",
+      "token": {
+        "version": "0.2.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "3b710df54ec16c21a043866fe3ebb83d16248b78b60156e48d4f625c0e0fca729a484d67e110e3c625cbc0b2465fbe0f76156866aaeff91a4147807d12d55b0b",
+        "pop_key": null
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": true,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": true,
+        "error": null
+      }
+    },
+    {
+      "name": "legacy_bearer_policy_denies",
+      "group": "positive",
+      "claim": "An admitted legacy bearer token is still subject to its policy.",
+      "token": {
+        "version": "0.2.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "3b710df54ec16c21a043866fe3ebb83d16248b78b60156e48d4f625c0e0fca729a484d67e110e3c625cbc0b2465fbe0f76156866aaeff91a4147807d12d55b0b"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":9000,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": true,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": null
+      }
+    },
+    {
+      "name": "holder_key_deleted",
+      "group": "holder_key_signed",
+      "claim": "Deleting pop_key from a holder-bound token breaks the issuer signature.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "invalid signature"
+      }
+    },
+    {
+      "name": "holder_key_swapped_for_thief",
+      "group": "holder_key_signed",
+      "claim": "Swapping pop_key for the thief's key breaks the issuer signature, even with a valid proof by the thief.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "b3d93988d05c6bb55472d56ce62477667b93d1fb12a32b4727c681aeefe705db",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": "a70957576124faec5cc312706ca7fe2e02b620af0f0db5d6b4817765c8336068c4a1702a9b35c241b8ee5fe9f4a87419454bbcc1c6b4656a32f35cd52880b404",
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "invalid signature"
+      }
+    },
+    {
+      "name": "holder_key_added_to_bearer",
+      "group": "holder_key_signed",
+      "claim": "Adding a pop_key to a bearer token breaks the issuer signature.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805",
+        "pop_key": "b3d93988d05c6bb55472d56ce62477667b93d1fb12a32b4727c681aeefe705db"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": "a70957576124faec5cc312706ca7fe2e02b620af0f0db5d6b4817765c8336068c4a1702a9b35c241b8ee5fe9f4a87419454bbcc1c6b4656a32f35cd52880b404",
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "invalid signature"
+      }
+    },
+    {
+      "name": "self_signed_by_untrusted_key",
+      "group": "trusted_keys",
+      "claim": "A token minted by an untrusted key that carries its own public_key is refused.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "1e3bce529b735a6072845ed3b1f002d22381835d4e78af43f757d8f568bcd246",
+        "signature": "50bf6804c932f5833a6a21e62454c806c964059fbe5eb617be6bf78e2fbea8eaf1475698849e59211528037401e74ef86f6dd6232ea9d64fd145853c4a8e7a0e"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "untrusted issuer key"
+      }
+    },
+    {
+      "name": "trusted_keys_empty",
+      "group": "trusted_keys",
+      "claim": "An empty trusted key list refuses every token.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "no trusted keys"
+      }
+    },
+    {
+      "name": "trusted_keys_missing",
+      "group": "trusted_keys",
+      "claim": "A missing trusted key list refuses every token.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": null,
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "no trusted keys"
+      }
+    },
+    {
+      "name": "issuer_not_in_trusted_list",
+      "group": "trusted_keys",
+      "claim": "A valid token whose issuer is not in the trusted list is refused.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "515320c3a3341056bcc1d25de54a500f6c0b4656956980ddf946d475faeb95be"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "untrusted issuer key"
+      }
+    },
+    {
+      "name": "token_without_public_key",
+      "group": "trusted_keys",
+      "claim": "A token with no public_key is refused.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "untrusted issuer key"
+      }
+    },
+    {
+      "name": "forged_token_claims_trusted_key",
+      "group": "trusted_keys",
+      "claim": "A token signed by an untrusted key but naming the trusted issuer's public_key fails the signature check.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "50bf6804c932f5833a6a21e62454c806c964059fbe5eb617be6bf78e2fbea8eaf1475698849e59211528037401e74ef86f6dd6232ea9d64fd145853c4a8e7a0e"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "invalid signature"
+      }
+    },
+    {
+      "name": "public_key_swapped_to_other_trusted_key",
+      "group": "trusted_keys",
+      "claim": "The signature is checked with the key the token names, not with any trusted key.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "515320c3a3341056bcc1d25de54a500f6c0b4656956980ddf946d475faeb95be",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "515320c3a3341056bcc1d25de54a500f6c0b4656956980ddf946d475faeb95be"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "invalid signature"
+      }
+    },
+    {
+      "name": "policy_widened",
+      "group": "issuer_signature",
+      "claim": "Editing the policy breaks the issuer signature.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 50000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "invalid signature"
+      }
+    },
+    {
+      "name": "signature_corrupted",
+      "group": "issuer_signature",
+      "claim": "A corrupted issuer signature is refused.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "00f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "invalid signature"
+      }
+    },
+    {
+      "name": "sealed_flag_flipped",
+      "group": "issuer_signature",
+      "claim": "Flipping sealed breaks the issuer signature.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": true,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "invalid signature"
+      }
+    },
+    {
+      "name": "nul_in_policy",
+      "group": "issuer_signature",
+      "claim": "A field containing NUL makes the token invalid even when the joined text is correctly signed.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))\u0000(or)",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "b04b0754bc0bd6376eb288bd4a52cfba0a2090f2dc5bf0b6eff835dd37a27d66ef455d3b56c8492bfd72e0d80cb24b280eb991f8f721eaa05c052436cf4ec003"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "invalid signature"
+      }
+    },
+    {
+      "name": "nul_in_merkle_root",
+      "group": "issuer_signature",
+      "claim": "A NUL in merkle_root makes the token invalid even when the joined text is correctly signed.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "merkle_root": "ab\u0000cd",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "1d19bb545b4f2424e75563a1e0f8b13c7e91ba9f0f3466fd193d6680e765eb0364a9c7b9415fc1fffb6fc11310489493dfe3f98306826bf938d6f7a112e26306"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "invalid signature"
+      }
+    },
+    {
+      "name": "proof_replayed_with_changed_request",
+      "group": "holder_proof",
+      "claim": "A captured proof does not carry over to a request with one field changed.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1251,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": "4f9e5158addb17780799759ca799ae7f1e340bab163c69430b7b0efef8de49faba366cd160b25ba53ae39915e8ab011a748b549b6359e39243a827014759df03",
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "invalid presentation signature"
+      }
+    },
+    {
+      "name": "proof_replayed_with_other_challenge",
+      "group": "holder_proof",
+      "claim": "A captured proof does not carry over to a different challenge.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": "4f9e5158addb17780799759ca799ae7f1e340bab163c69430b7b0efef8de49faba366cd160b25ba53ae39915e8ab011a748b549b6359e39243a827014759df03",
+      "challenge": "nw-challenge-0b91d4aa37c2e5f6",
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "invalid presentation signature"
+      }
+    },
+    {
+      "name": "proof_replayed_on_other_token",
+      "group": "holder_proof",
+      "claim": "A captured proof does not carry over to another token of the same holder.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 50000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "08f68c6542dc6a60fe6ef08a0783e1cbd2cd13292abbc41a0a7e9b8b4559b7b8a0227cfb7c74e5971c7dca4b3eff378221db53bb40539b40c954cd392512ee0a"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": "4f9e5158addb17780799759ca799ae7f1e340bab163c69430b7b0efef8de49faba366cd160b25ba53ae39915e8ab011a748b549b6359e39243a827014759df03",
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "invalid presentation signature"
+      }
+    },
+    {
+      "name": "proof_missing",
+      "group": "holder_proof",
+      "claim": "A holder-bound token without a presentation signature is refused.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "PoP binding requires presentation signature"
+      }
+    },
+    {
+      "name": "challenge_missing",
+      "group": "holder_proof",
+      "claim": "A holder-bound token without a challenge is refused.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": "4f9e5158addb17780799759ca799ae7f1e340bab163c69430b7b0efef8de49faba366cd160b25ba53ae39915e8ab011a748b549b6359e39243a827014759df03",
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "PoP binding requires challenge"
+      }
+    },
+    {
+      "name": "challenge_empty",
+      "group": "holder_proof",
+      "claim": "An empty challenge is refused.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": "4f9e5158addb17780799759ca799ae7f1e340bab163c69430b7b0efef8de49faba366cd160b25ba53ae39915e8ab011a748b549b6359e39243a827014759df03",
+      "challenge": "",
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "PoP binding requires challenge"
+      }
+    },
+    {
+      "name": "challenge_contains_nul",
+      "group": "holder_proof",
+      "claim": "A challenge containing NUL is refused.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": "4f9e5158addb17780799759ca799ae7f1e340bab163c69430b7b0efef8de49faba366cd160b25ba53ae39915e8ab011a748b549b6359e39243a827014759df03",
+      "challenge": "nw-challenge\u0000nw-challenge-7f3a9c52e1b04d68",
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "PoP binding requires challenge"
+      }
+    },
+    {
+      "name": "proof_by_other_key",
+      "group": "holder_proof",
+      "claim": "A proof over the right token, request and challenge made by a key other than the signed holder key is refused.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": "0e89ab6b5af13df38ad1ece06e0e1bba1b3b6d938d14029d05f2ecdad37a10a59cc5267177039c6f46b2304094b4d926aa7dde258db47c64a1ba99bcb622de0b",
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "invalid presentation signature"
+      }
+    },
+    {
+      "name": "proof_corrupted",
+      "group": "holder_proof",
+      "claim": "A corrupted presentation signature is refused.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": "009e5158addb17780799759ca799ae7f1e340bab163c69430b7b0efef8de49faba366cd160b25ba53ae39915e8ab011a748b549b6359e39243a827014759df03",
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "invalid presentation signature"
+      }
+    },
+    {
+      "name": "holder_request_not_canonicalizable",
+      "group": "holder_proof",
+      "claim": "A holder-bound token with a fractional amount in the request is refused.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":12.5,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": "4f9e5158addb17780799759ca799ae7f1e340bab163c69430b7b0efef8de49faba366cd160b25ba53ae39915e8ab011a748b549b6359e39243a827014759df03",
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "request cannot be canonicalized"
+      }
+    },
+    {
+      "name": "holder_request_number_over_limit",
+      "group": "holder_proof",
+      "claim": "A holder-bound token with a number over the integer limit in the request is refused.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"batch\":9007199254740992}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": "4f9e5158addb17780799759ca799ae7f1e340bab163c69430b7b0efef8de49faba366cd160b25ba53ae39915e8ab011a748b549b6359e39243a827014759df03",
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "request cannot be canonicalized"
+      }
+    },
+    {
+      "name": "legacy_names_holder_switch_off",
+      "group": "legacy",
+      "claim": "A 0.2.0 token naming a holder is refused by default.",
+      "token": {
+        "version": "0.2.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "3b710df54ec16c21a043866fe3ebb83d16248b78b60156e48d4f625c0e0fca729a484d67e110e3c625cbc0b2465fbe0f76156866aaeff91a4147807d12d55b0b"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "legacy token names a holder"
+      }
+    },
+    {
+      "name": "legacy_names_holder_switch_on",
+      "group": "legacy",
+      "claim": "A 0.2.0 token naming a holder is refused even with allow legacy bearer on.",
+      "token": {
+        "version": "0.2.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "3b710df54ec16c21a043866fe3ebb83d16248b78b60156e48d4f625c0e0fca729a484d67e110e3c625cbc0b2465fbe0f76156866aaeff91a4147807d12d55b0b"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": true,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "legacy token names a holder"
+      }
+    },
+    {
+      "name": "legacy_names_holder_with_proof",
+      "group": "legacy",
+      "claim": "A 0.2.0 token naming a holder is refused even when the holder presents a proof.",
+      "token": {
+        "version": "0.2.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "3b710df54ec16c21a043866fe3ebb83d16248b78b60156e48d4f625c0e0fca729a484d67e110e3c625cbc0b2465fbe0f76156866aaeff91a4147807d12d55b0b"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": "4f9e5158addb17780799759ca799ae7f1e340bab163c69430b7b0efef8de49faba366cd160b25ba53ae39915e8ab011a748b549b6359e39243a827014759df03",
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "allow_legacy_bearer": true,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "legacy token names a holder"
+      }
+    },
+    {
+      "name": "legacy_empty_pop_key_switch_on",
+      "group": "legacy",
+      "claim": "A 0.2.0 token whose pop_key is an empty string still names a holder.",
+      "token": {
+        "version": "0.2.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "3b710df54ec16c21a043866fe3ebb83d16248b78b60156e48d4f625c0e0fca729a484d67e110e3c625cbc0b2465fbe0f76156866aaeff91a4147807d12d55b0b",
+        "pop_key": ""
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": true,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "legacy token names a holder"
+      }
+    },
+    {
+      "name": "legacy_bearer_refused_by_default",
+      "group": "legacy",
+      "claim": "A holderless 0.2.0 token is refused unless the caller opts in.",
+      "token": {
+        "version": "0.2.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "3b710df54ec16c21a043866fe3ebb83d16248b78b60156e48d4f625c0e0fca729a484d67e110e3c625cbc0b2465fbe0f76156866aaeff91a4147807d12d55b0b"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "legacy token refused"
+      }
+    },
+    {
+      "name": "downgrade_holder_token_relabelled_legacy",
+      "group": "legacy",
+      "claim": "A 0.3.0 holder-bound token relabelled 0.2.0 with its holder key stripped is refused with the switch on.",
+      "token": {
+        "version": "0.2.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": true,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "invalid signature"
+      }
+    },
+    {
+      "name": "downgrade_bearer_token_relabelled_legacy",
+      "group": "legacy",
+      "claim": "A 0.3.0 bearer token relabelled 0.2.0 is refused with the switch on.",
+      "token": {
+        "version": "0.2.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": true,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "invalid signature"
+      }
+    },
+    {
+      "name": "legacy_token_relabelled_current",
+      "group": "legacy",
+      "claim": "A 0.2.0 token relabelled 0.3.0 is refused.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "3b710df54ec16c21a043866fe3ebb83d16248b78b60156e48d4f625c0e0fca729a484d67e110e3c625cbc0b2465fbe0f76156866aaeff91a4147807d12d55b0b"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "invalid signature"
+      }
+    },
+    {
+      "name": "legacy_bearer_untrusted_issuer",
+      "group": "legacy",
+      "claim": "An admitted legacy token must still come from a trusted issuer.",
+      "token": {
+        "version": "0.2.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "1e3bce529b735a6072845ed3b1f002d22381835d4e78af43f757d8f568bcd246",
+        "signature": "0479cb579fd7009c5f4f054cacbe268c7ed654c51716ff3e935654d95d590e20de21ef9b3f838dda7677a432ab72b37d3a44d5622e675ac185080f5e9080c602"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": true,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "untrusted issuer key"
+      }
+    },
+    {
+      "name": "legacy_bearer_policy_edited",
+      "group": "legacy",
+      "claim": "An admitted legacy token must still carry a valid issuer signature.",
+      "token": {
+        "version": "0.2.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 50000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "3b710df54ec16c21a043866fe3ebb83d16248b78b60156e48d4f625c0e0fca729a484d67e110e3c625cbc0b2465fbe0f76156866aaeff91a4147807d12d55b0b"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": true,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "invalid signature"
+      }
+    },
+    {
+      "name": "version_unknown_newer",
+      "group": "version",
+      "claim": "An unknown newer version is refused.",
+      "token": {
+        "version": "0.4.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "unsupported token version"
+      }
+    },
+    {
+      "name": "version_unknown_older",
+      "group": "version",
+      "claim": "An unknown older version is refused.",
+      "token": {
+        "version": "0.1.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "unsupported token version"
+      }
+    },
+    {
+      "name": "version_unknown_with_switch_on",
+      "group": "version",
+      "claim": "The legacy switch admits only 0.2.0.",
+      "token": {
+        "version": "0.1.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": true,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "unsupported token version"
+      }
+    },
+    {
+      "name": "version_empty",
+      "group": "version",
+      "claim": "An empty version is refused.",
+      "token": {
+        "version": "",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "unsupported token version"
+      }
+    },
+    {
+      "name": "version_missing",
+      "group": "version",
+      "claim": "A token with no version is refused.",
+      "token": {
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "unsupported token version"
+      }
+    },
+    {
+      "name": "order_no_keys_before_version",
+      "group": "check_order",
+      "claim": "No trusted keys is reported before an unsupported version.",
+      "token": {
+        "version": "0.4.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "no trusted keys"
+      }
+    },
+    {
+      "name": "order_version_before_issuer",
+      "group": "check_order",
+      "claim": "An unsupported version is reported before an untrusted issuer.",
+      "token": {
+        "version": "0.4.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "1e3bce529b735a6072845ed3b1f002d22381835d4e78af43f757d8f568bcd246",
+        "signature": "50bf6804c932f5833a6a21e62454c806c964059fbe5eb617be6bf78e2fbea8eaf1475698849e59211528037401e74ef86f6dd6232ea9d64fd145853c4a8e7a0e"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "unsupported token version"
+      }
+    },
+    {
+      "name": "order_legacy_holder_before_issuer",
+      "group": "check_order",
+      "claim": "A legacy token naming a holder is reported before an untrusted issuer.",
+      "token": {
+        "version": "0.2.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "1e3bce529b735a6072845ed3b1f002d22381835d4e78af43f757d8f568bcd246",
+        "signature": "0479cb579fd7009c5f4f054cacbe268c7ed654c51716ff3e935654d95d590e20de21ef9b3f838dda7677a432ab72b37d3a44d5622e675ac185080f5e9080c602"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": true,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "legacy token names a holder"
+      }
+    },
+    {
+      "name": "order_legacy_refused_before_issuer",
+      "group": "check_order",
+      "claim": "A refused legacy token is reported before an untrusted issuer.",
+      "token": {
+        "version": "0.2.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "1e3bce529b735a6072845ed3b1f002d22381835d4e78af43f757d8f568bcd246",
+        "signature": "0479cb579fd7009c5f4f054cacbe268c7ed654c51716ff3e935654d95d590e20de21ef9b3f838dda7677a432ab72b37d3a44d5622e675ac185080f5e9080c602"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "legacy token refused"
+      }
+    },
+    {
+      "name": "order_issuer_before_signature",
+      "group": "check_order",
+      "claim": "An untrusted issuer is reported before a bad signature.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 50000))",
+        "sealed": false,
+        "public_key": "1e3bce529b735a6072845ed3b1f002d22381835d4e78af43f757d8f568bcd246",
+        "signature": "50bf6804c932f5833a6a21e62454c806c964059fbe5eb617be6bf78e2fbea8eaf1475698849e59211528037401e74ef86f6dd6232ea9d64fd145853c4a8e7a0e"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "untrusted issuer key"
+      }
+    },
+    {
+      "name": "order_signature_before_proof",
+      "group": "check_order",
+      "claim": "A bad issuer signature is reported before a missing proof.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 50000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "invalid signature"
+      }
+    },
+    {
+      "name": "order_proof_before_policy",
+      "group": "check_order",
+      "claim": "A missing proof is reported before the policy is evaluated.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":9000,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "PoP binding requires presentation signature"
+      }
+    },
+    {
+      "name": "order_bad_proof_before_policy",
+      "group": "check_order",
+      "claim": "A proof for another request is reported before the policy is evaluated.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":9000,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": "4f9e5158addb17780799759ca799ae7f1e340bab163c69430b7b0efef8de49faba366cd160b25ba53ae39915e8ab011a748b549b6359e39243a827014759df03",
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "invalid presentation signature"
+      }
+    }
+  ]
+}
