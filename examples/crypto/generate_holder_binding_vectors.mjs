@@ -500,6 +500,8 @@ vcase('bearer_ignores_supplied_proof', 'positive', 'A bearer token ignores a sup
   { sig: flipFirstByte(proofHolder), challenge: CHALLENGE });
 vcase('bearer_fractional_request', 'positive', 'A bearer token does not canonicalize the request: a fractional amount is evaluated normally.', tokBearer, ALLOW,
   { request: REQ_FRACTION });
+vcase('bearer_empty_pop_key', 'positive', 'A 0.3.0 token whose pop_key is an empty string is a bearer token: it verifies and proof inputs are ignored.',
+  { ...tokBearer, pop_key: '' }, ALLOW, { sig: flipFirstByte(proofHolder), challenge: CHALLENGE });
 vcase('policy_whitespace_trimmed', 'positive', 'A token whose policy has surrounding whitespace verifies: the trimmed policy was signed.',
   mint030(A, { policy: ' \n\t' + POLICY + ' \n ' }), ALLOW);
 vcase('legacy_bearer_allowed_with_switch', 'positive', 'A holderless 0.2.0 token is accepted when the caller switches on allow legacy bearer.', tokLegacyBearer, ALLOW,
@@ -551,6 +553,8 @@ vcase('proof_replayed_on_other_token', 'holder_proof', 'A captured proof does no
   refuse('invalid presentation signature'), PROOF);
 vcase('proof_missing', 'holder_proof', 'A holder-bound token without a presentation signature is refused.', tokHolder,
   refuse('PoP binding requires presentation signature'), { challenge: CHALLENGE });
+vcase('proof_empty_string', 'holder_proof', 'An empty presentation signature is the same as a missing one.', tokHolder,
+  refuse('PoP binding requires presentation signature'), { sig: '', challenge: CHALLENGE });
 vcase('challenge_missing', 'holder_proof', 'A holder-bound token without a challenge is refused.', tokHolder,
   refuse('PoP binding requires challenge'), { sig: proofHolder });
 vcase('challenge_empty', 'holder_proof', 'An empty challenge is refused.', tokHolder, refuse('PoP binding requires challenge'),
@@ -574,8 +578,10 @@ vcase('legacy_names_holder_switch_on', 'legacy', 'A 0.2.0 token naming a holder 
   refuse('legacy token names a holder'), { legacy: true });
 vcase('legacy_names_holder_with_proof', 'legacy', 'A 0.2.0 token naming a holder is refused even when the holder presents a proof.', tokLegacyNamesHolder,
   refuse('legacy token names a holder'), { legacy: true, ...PROOF });
-vcase('legacy_empty_pop_key_switch_on', 'legacy', 'A 0.2.0 token whose pop_key is an empty string still names a holder.',
-  { ...tokLegacyBearer, pop_key: '' }, refuse('legacy token names a holder'), { legacy: true });
+vcase('legacy_empty_pop_key_refused_by_default', 'legacy', 'A 0.2.0 token whose pop_key is an empty string is holderless: refused by default like any legacy token.',
+  { ...tokLegacyBearer, pop_key: '' }, refuse('legacy token refused'));
+vcase('legacy_empty_pop_key_allowed_with_switch', 'legacy', 'A 0.2.0 token whose pop_key is an empty string is holderless: admitted with the switch on.',
+  { ...tokLegacyBearer, pop_key: '' }, ALLOW, { legacy: true });
 vcase('legacy_bearer_refused_by_default', 'legacy', 'A holderless 0.2.0 token is refused unless the caller opts in.', tokLegacyBearer, refuse('legacy token refused'));
 vcase('downgrade_holder_token_relabelled_legacy', 'legacy', 'A 0.3.0 holder-bound token relabelled 0.2.0 with its holder key stripped is refused with the switch on.',
   { ...without(tokHolder, 'pop_key'), version: '0.2.0' }, refuse('invalid signature'), { legacy: true });
@@ -606,6 +612,10 @@ vcase('order_issuer_before_signature', 'check_order', 'An untrusted issuer is re
   { ...tokBearerByRogue, policy: POLICY_WIDER }, refuse('untrusted issuer key'));
 vcase('order_signature_before_proof', 'check_order', 'A bad issuer signature is reported before a missing proof.',
   { ...tokHolder, policy: POLICY_WIDER }, refuse('invalid signature'));
+vcase('order_missing_proof_before_missing_challenge', 'check_order', 'With neither a presentation signature nor a challenge, the missing signature is reported.', tokHolder,
+  refuse('PoP binding requires presentation signature'));
+vcase('order_missing_challenge_before_canonicalization', 'check_order', 'A missing challenge is reported before a request that cannot be canonicalized.', tokHolder,
+  refuse('PoP binding requires challenge'), { sig: proofHolder, request: REQ_FRACTION });
 vcase('order_proof_before_policy', 'check_order', 'A missing proof is reported before the policy is evaluated.', tokHolder,
   refuse('PoP binding requires presentation signature'), { request: REQ_OVER_LIMIT, challenge: CHALLENGE });
 vcase('order_bad_proof_before_policy', 'check_order', 'A proof for another request is reported before the policy is evaluated.', tokHolder,
@@ -627,6 +637,7 @@ const doc = {
     node_model: 'true when the request has no object below the top level and so can be expressed as SPL nodes (Rust, Java, C#).',
     expected: 'allow true: allowed. allow false with error null: the policy was evaluated and denied. allow false with an error: refused with exactly that contract error string.',
     check_order: 'Cases in group check_order carry two faults on purpose; every other refused case has exactly one.',
+    holder: 'A token names a holder when pop_key is a non-empty string. Absent, null and empty-string pop_key all mean a bearer token.',
     trusted_keys_null: 'trusted_keys null means the caller supplied no list at all.',
   },
   keys: Object.fromEntries(Object.entries(KEYS).map(([n, k]) => [n, publicKeyInfo(k)])),
@@ -923,7 +934,7 @@ function referenceVerify(c) {
   if (!Array.isArray(c.trusted_keys) || c.trusted_keys.length === 0) return no('no trusted keys');
   // 2. version
   if (t.version === '0.2.0') {
-    if (Object.hasOwn(t, 'pop_key') && t.pop_key !== null) return no('legacy token names a holder');
+    if (typeof t.pop_key === 'string' && t.pop_key !== '') return no('legacy token names a holder');
     if (c.allow_legacy_bearer !== true) return no('legacy token refused');
   } else if (t.version !== '0.3.0') return no('unsupported token version');
   // 3. issuer key trusted
@@ -937,8 +948,8 @@ function referenceVerify(c) {
   if (Object.hasOwn(t, 'expires')) throw new Error('verification tokens must not carry expires');
   // 6. holder proof
   const req = JSON.parse(c.request_json);
-  if (t.version === '0.3.0' && typeof t.pop_key === 'string') {
-    if (c.presentation_signature === null) return no('PoP binding requires presentation signature');
+  if (t.version === '0.3.0' && typeof t.pop_key === 'string' && t.pop_key !== '') {
+    if (c.presentation_signature === null || c.presentation_signature === '') return no('PoP binding requires presentation signature');
     if (c.challenge === null || c.challenge === '' || c.challenge.includes('\u0000')) return no('PoP binding requires challenge');
     let canon;
     try { canon = canonicalizeText(c.request_json); } catch (e) {
@@ -978,6 +989,7 @@ function referenceVerify(c) {
     ['proof_replayed_with_changed_request', 'request_json'],
     ['proof_replayed_with_other_challenge', 'challenge'],
     ['proof_missing', 'presentation_signature'],
+    ['proof_empty_string', 'presentation_signature'],
     ['challenge_missing', 'challenge'],
     ['challenge_empty', 'challenge'],
     ['challenge_contains_nul', 'challenge'],

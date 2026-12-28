@@ -7,6 +7,7 @@
     "node_model": "true when the request has no object below the top level and so can be expressed as SPL nodes (Rust, Java, C#).",
     "expected": "allow true: allowed. allow false with error null: the policy was evaluated and denied. allow false with an error: refused with exactly that contract error string.",
     "check_order": "Cases in group check_order carry two faults on purpose; every other refused case has exactly one.",
+    "holder": "A token names a holder when pop_key is a non-empty string. Absent, null and empty-string pop_key all mean a bearer token.",
     "trusted_keys_null": "trusted_keys null means the caller supplied no list at all."
   },
   "keys": {
@@ -784,6 +785,31 @@
       }
     },
     {
+      "name": "bearer_empty_pop_key",
+      "group": "positive",
+      "claim": "A 0.3.0 token whose pop_key is an empty string is a bearer token: it verifies and proof inputs are ignored.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "05f2034d289787ef1f82713b8685f468a520203d4e79bdd0ecd025b8d0c646b5e6de490a1ccb3dd10d6d3d3d8f0323895c042803b16407a6ff9f78336a507805",
+        "pop_key": ""
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": "009e5158addb17780799759ca799ae7f1e340bab163c69430b7b0efef8de49faba366cd160b25ba53ae39915e8ab011a748b549b6359e39243a827014759df03",
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": true,
+        "error": null
+      }
+    },
+    {
       "name": "policy_whitespace_trimmed",
       "group": "positive",
       "claim": "A token whose policy has surrounding whitespace verifies: the trimmed policy was signed.",
@@ -1340,6 +1366,31 @@
       }
     },
     {
+      "name": "proof_empty_string",
+      "group": "holder_proof",
+      "claim": "An empty presentation signature is the same as a missing one.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": "",
+      "challenge": "nw-challenge-7f3a9c52e1b04d68",
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "PoP binding requires presentation signature"
+      }
+    },
+    {
       "name": "challenge_missing",
       "group": "holder_proof",
       "claim": "A holder-bound token without a challenge is refused.",
@@ -1590,9 +1641,34 @@
       }
     },
     {
-      "name": "legacy_empty_pop_key_switch_on",
+      "name": "legacy_empty_pop_key_refused_by_default",
       "group": "legacy",
-      "claim": "A 0.2.0 token whose pop_key is an empty string still names a holder.",
+      "claim": "A 0.2.0 token whose pop_key is an empty string is holderless: refused by default like any legacy token.",
+      "token": {
+        "version": "0.2.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "3b710df54ec16c21a043866fe3ebb83d16248b78b60156e48d4f625c0e0fca729a484d67e110e3c625cbc0b2465fbe0f76156866aaeff91a4147807d12d55b0b",
+        "pop_key": ""
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "legacy token refused"
+      }
+    },
+    {
+      "name": "legacy_empty_pop_key_allowed_with_switch",
+      "group": "legacy",
+      "claim": "A 0.2.0 token whose pop_key is an empty string is holderless: admitted with the switch on.",
       "token": {
         "version": "0.2.0",
         "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
@@ -1610,8 +1686,8 @@
       "allow_legacy_bearer": true,
       "now": "2026-06-15T12:00:00Z",
       "expected": {
-        "allow": false,
-        "error": "legacy token names a holder"
+        "allow": true,
+        "error": null
       }
     },
     {
@@ -2019,6 +2095,56 @@
       "expected": {
         "allow": false,
         "error": "invalid signature"
+      }
+    },
+    {
+      "name": "order_missing_proof_before_missing_challenge",
+      "group": "check_order",
+      "claim": "With neither a presentation signature nor a challenge, the missing signature is reported.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":1250,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": null,
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "PoP binding requires presentation signature"
+      }
+    },
+    {
+      "name": "order_missing_challenge_before_canonicalization",
+      "group": "check_order",
+      "claim": "A missing challenge is reported before a request that cannot be canonicalized.",
+      "token": {
+        "version": "0.3.0",
+        "policy": "(and (= (get req \"action\") \"payments.create\") (<= (get req \"amount\") 5000))",
+        "sealed": false,
+        "pop_key": "9923a734780bfd840ead1601b398bfab94cc3d45957ae289396086e4d3474ffb",
+        "public_key": "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539",
+        "signature": "091d2c78edc8500def54209ffcf4d7e09e9143e80c712841e27ed307316a21c80d70ea287561189f1c977eb2880df1a27a02e0ac58c18cbafee61f39c05bfa04"
+      },
+      "request_json": "{\"action\":\"payments.create\",\"amount\":12.5,\"currency\":\"EUR\",\"payee\":\"Tallis Freight\",\"reference\":\"NL-2026-0042\"}",
+      "trusted_keys": [
+        "08facd5469b25d6d0f8132a2787fe1614d62fe27fd8f155e034b67467c65c539"
+      ],
+      "presentation_signature": "4f9e5158addb17780799759ca799ae7f1e340bab163c69430b7b0efef8de49faba366cd160b25ba53ae39915e8ab011a748b549b6359e39243a827014759df03",
+      "challenge": null,
+      "allow_legacy_bearer": false,
+      "now": "2026-06-15T12:00:00Z",
+      "expected": {
+        "allow": false,
+        "error": "PoP binding requires challenge"
       }
     },
     {
