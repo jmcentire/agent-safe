@@ -165,7 +165,7 @@ The caller supplies the token, request, trusted issuer public keys and verificat
 1. Refuse a missing or empty list of trusted keys with `no trusted keys`. There are no built-in keys.
 2. Accept only versions `0.3.0` and `0.2.0`. A missing or unknown version yields `unsupported token version`. For 0.2.0, a non-empty string in `pop_key` yields `legacy token names a holder` regardless of options. For an absent, null or empty-string `pop_key`, return `legacy token refused` unless the caller explicitly enables legacy bearer verification (off by default).
 3. Match the token's `public_key` to a trusted issuer key by decoded bytes, ignoring hex case. A missing or unmatched key yields `untrusted issuer key`.
-4. Verify the issuer signature with the matched trusted key over the version-specific signing payload. Failure yields `invalid signature`. C# builds without Ed25519 support return `signature verification unavailable`. No build may allow a request without a verified issuer signature.
+4. Verify the issuer signature with the matched trusted key over the version-specific signing payload. Failure yields `invalid signature`. In C#, use the caller’s `Ed25519Verify` delegate when supplied. Otherwise use the built-in check if available. If neither is available, return `signature verification unavailable` at this step after completing steps 1–3. No build may allow a request without a verified issuer signature.
 5. Check expiry and refuse expired tokens with `token expired`.
 6. Verify any required [holder proof](#proof-of-possession-pop-binding) against this request and challenge. An admitted legacy token is always a bearer token.
 7. Parse and evaluate the policy with the request, host variables, callbacks and gas budget.
@@ -211,7 +211,8 @@ On refusal, return a result with allow false and the exact error string. Java th
 **C#** (`AgentSafe.Spl.Token`)
 - `SigningPayload(policy, merkleRoot, hashChainCommitment, sealed_, expires, popKey)`
 - `CanonicalRequest(Dictionary<string, Node> req) -> byte[]` (throws `SplException`)
-- `VerifyToken(Token token, Env env, VerifyOptions options)`; `VerifyOptions` has `IReadOnlyList<string> TrustedKeys`, `string? PresentationSignature`, `string? Challenge`, `bool AllowLegacyBearer`
+- `VerifyToken(Token token, Env env, VerifyOptions options)`; `VerifyOptions` has `IReadOnlyList<string> TrustedKeys`, `string? PresentationSignature`, `string? Challenge`, `bool AllowLegacyBearer`, and `Func<byte[], byte[], byte[], bool>? Ed25519Verify` (default null).
+- The delegate receives `(message, signature, publicKey)` and returns true for a valid Ed25519 signature. Use the same delegate for the issuer payload with the matched trusted key and the holder proof digest with the signed `pop_key`. The SDK must decode each signature to 64 bytes and each key to 32 bytes before calling it. A decode or length failure, a false result or an exception from the delegate yields `invalid signature` for the issuer or `invalid presentation signature` for the holder. The delegate is host configuration and requires no SDK package dependency.
 - C# has no mint or proof creation today and gains none.
 
 ## Error Handling
