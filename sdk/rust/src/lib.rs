@@ -8,4 +8,7 @@ pub mod token;
 pub use parser::parse;
 pub use verifier::verify;
 pub use types::{Node, Env, CryptoCallbacks};
-pub use token::{Token, mint, verify_token, generate_keypair};
+pub use token::{
+    canonical_request, create_presentation_signature, generate_keypair, mint, signing_payload,
+    verify_token, MintOptions, Token, VerifyOptions, VerifyTokenResult,
+};
