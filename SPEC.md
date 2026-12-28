@@ -138,45 +138,79 @@ Verifiers that receive a token claiming to be derived from a sealed parent **mus
 }
 ```
 
-## Canonicalization
-
-For signing and verification:
-
-1. Parse the policy source to AST
-2. Serialize to canonical form: UTF-8, single spaces between tokens, no comments, no trailing whitespace
-3. Build the **signing payload** covering all security-relevant fields (see Signing Payload below)
-4. Sign the payload with the grantor's key
-5. Verifiers reconstruct the payload and verify signature before evaluation
-
 ## Signing Payload
 
-The Ed25519 signature covers the **full token envelope**, not just the policy text. This prevents tampering with `sealed`, `expires`, `merkle_root`, or `hash_chain_commitment` after signing.
-
-The canonical signing payload is constructed by joining these fields with null bytes (`\0`):
+Mint sets `version` to `"0.3.0"`. Encode the following eight fields as UTF-8 with one NUL byte between adjacent fields. The quotes and spacing around separators are illustrative.
 
 ```
-canonical_policy \0 merkle_root \0 hash_chain_commitment \0 sealed_flag \0 expires
+"agent-safe-token" \0 "0.3.0" \0 policy \0 merkle_root \0 hash_chain_commitment \0 sealed_flag \0 expires \0 pop_key
 ```
 
-- **canonical_policy**: trimmed UTF-8 policy string
-- **merkle_root**: hex string, or empty string if absent
-- **hash_chain_commitment**: hex string, or empty string if absent
-- **sealed_flag**: `"1"` if sealed, `"0"` if not
-- **expires**: ISO 8601 string, or empty string if absent
+Trim leading and trailing whitespace from the policy source. Preserve internal whitespace and comments. Encode `sealed_flag` as `"1"` when sealed and `"0"` otherwise. Use the exact strings for `merkle_root`, `hash_chain_commitment`, `expires` and `pop_key`, substituting an empty string for each absent field. A holder's `pop_key` is a 32-byte Ed25519 public key in 64 hex characters. Preserve its hex case in the payload.
 
-All SDKs expose a `signingPayload()` / `SigningPayload()` function for this construction.
+A NUL in any field makes minting fail and verification return `invalid signature`.
+
+Only for verification of eligible legacy 0.2.0 bearer tokens, use the five-field payload with the same encoding rules.
+
+```
+policy \0 merkle_root \0 hash_chain_commitment \0 sealed_flag \0 expires
+```
 
 ## Verifier API
 
-```
-verifySPL({ policyBytes, request, proofs, now }) → { allow: boolean, error?: string }
-```
+The caller supplies the token, request, trusted issuer public keys and verification options. Stop at the first failed check in this order.
 
-1. Verify grantor signature over canonical policy bytes
-2. Parse policy to AST
-3. Construct environment with request, proofs, host variables
-4. Evaluate AST with gas budget
-5. Return boolean result
+1. Refuse a missing or empty list of trusted keys with `no trusted keys`. There are no built-in keys.
+2. Accept only versions `0.3.0` and `0.2.0`. A missing or unknown version yields `unsupported token version`. For 0.2.0, any non-null `pop_key`, including an empty string, yields `legacy token names a holder` regardless of options. Otherwise return `legacy token refused` unless the caller explicitly enables legacy bearer verification (off by default).
+3. Match the token's `public_key` to a trusted issuer key by decoded bytes, ignoring hex case. A missing or unmatched key yields `untrusted issuer key`.
+4. Verify the issuer signature with the matched trusted key over the version-specific signing payload. Failure yields `invalid signature`. C# builds without Ed25519 support return `signature verification unavailable`. No build may allow a request without a verified issuer signature.
+5. Check expiry and refuse expired tokens with `token expired`.
+6. Verify any required [holder proof](#proof-of-possession-pop-binding) against this request and challenge. An admitted legacy token is always a bearer token.
+7. Parse and evaluate the policy with the request, host variables, callbacks and gas budget.
+
+On refusal, return a result with allow false and the exact error string. Java throws `SplException` with that message. Decoding errors, wrong key lengths, missing required fields and unavailable crypto must fail closed.
+
+### SDK interfaces for token version 0.3.0
+
+**Python** (`spl.token`, also exported from `spl`)
+- `signing_payload(policy, merkle_root=None, hash_chain_commitment=None, sealed=False, expires=None, pop_key=None) -> bytes` (0.3.0 text)
+- `canonical_request(req: dict) -> bytes` (raises `ValueError`)
+- `mint(...)` unchanged signature; signs `pop_key`; version 0.3.0
+- `create_presentation_signature(token, agent_private_key_hex, req, challenge) -> str`
+- `verify_token(token, req, *, trusted_keys, vars=None, per_day_count=None, crypto=None, now=None, presentation_signature=None, challenge=None, allow_legacy_bearer=False)`; `trusted_keys` has no default
+
+**TypeScript** (`token.ts`, exported from the package index)
+- `signingPayload(policy, merkleRoot?, hashChainCommitment?, sealed?, expires?, popKey?)`
+- `canonicalRequest(req): Uint8Array` (throws)
+- `createPresentationSignature(token, agentPrivateKeyHex, req, challenge): string`
+- `verifyToken(token, req, options)`: `options.trustedKeys: string[]` (required in the type), `options.presentationSignature?`, `options.challenge?`, `options.allowLegacyBearer?`
+
+**Go** (package `spl`)
+- `SigningPayload(policy, merkleRoot, hashChainCommitment string, sealed bool, expires, popKey string) []byte`
+- `CanonicalRequest(req map[string]any) ([]byte, error)`
+- `CreatePresentationSignature(t *Token, agentPrivateKeyHex string, req map[string]any, challenge string) (string, error)`
+- `VerifyTokenOptions` gains `TrustedKeys []string`, `Challenge string`, `AllowLegacyBearer bool`
+
+**Rust** (crate root re-exports as today)
+- `signing_payload(policy, merkle_root, hash_chain_commitment, sealed, expires, pop_key: &Option<String>) -> Vec<u8>`
+- `canonical_request(req: &HashMap<String, Node>) -> Result<Vec<u8>, SplError>`
+- `create_presentation_signature(token: &Token, agent_private_key_hex: &str, req: &HashMap<String, Node>, challenge: &str) -> Result<String, SplError>`
+- `verify_token(token: &Token, req: HashMap<String, Node>, vars: HashMap<String, Node>, opts: &VerifyOptions) -> VerifyTokenResult`
+- `VerifyOptions { trusted_keys: Vec<String>, presentation_signature: Option<String>, challenge: Option<String>, allow_legacy_bearer: bool }`, implements `Default`
+- `verify_token_with_pop` is removed
+
+**Java** (`io.agentsafe.spl.Token`)
+- `signingPayload(policy, merkleRoot, hashChainCommitment, sealed, expires, popKey)`
+- `canonicalRequest(Map<String, Node> req) -> byte[]` (throws `SplException`)
+- `mint(policy, privateKeyHex, sealed, expires, popKey)` added
+- `createPresentationSignature(Token t, String agentPrivateKeyHex, Map<String, Node> req, String challenge)`
+- `verifyToken(Token t, Env env, Token.VerifyOptions opts)`; `VerifyOptions` has public fields `List<String> trustedKeys`, `String presentationSignature`, `String challenge`, `boolean allowLegacyBearer`. The two old `verifyToken` overloads are removed.
+
+**C#** (`AgentSafe.Spl.Token`)
+- `SigningPayload(policy, merkleRoot, hashChainCommitment, sealed_, expires, popKey)`
+- `CanonicalRequest(Dictionary<string, Node> req) -> byte[]` (throws `SplException`)
+- `VerifyToken(Token token, Env env, VerifyOptions options)`; `VerifyOptions` has `IReadOnlyList<string> TrustedKeys`, `string? PresentationSignature`, `string? Challenge`, `bool AllowLegacyBearer`
+- C# has no mint or proof creation today and gains none.
 
 ## Error Handling
 
@@ -210,11 +244,7 @@ Host variables like `allowed_recipients` are bound by the verifier environment, 
 
 ### Token Signature Format
 
-Tokens are signed with Ed25519 (RFC 8032). The signed payload is the canonical policy bytes (see Canonicalization above).
-
-- **Public key**: 32 bytes, hex-encoded
-- **Signature**: 64 bytes, hex-encoded
-- **Verification**: Ed25519 verify over canonical UTF-8 policy bytes
+The issuer signs the complete [signing payload](#signing-payload) directly with Ed25519 (RFC 8032). The token carries the issuer's 32-byte public key in `public_key` and the 64-byte signature in `signature`, both hex-encoded. Only the caller's trusted keys establish issuer trust.
 
 ### Merkle Proof Format
 
@@ -251,19 +281,37 @@ The Merkle proof system is designed so sensitive data (e.g., authorized email ad
 
 ### Proof-of-Possession (PoP) Binding
 
-PoP binding ensures that a token can only be presented by the agent it was issued to. The token envelope includes an optional `pop_key` field containing the agent's Ed25519 public key (hex).
+For a 0.3.0 token with a holder key, the holder signs a presentation for the exact token payload, request and verifier challenge. Bearer tokens ignore supplied presentation signatures and challenges and skip request canonicalization.
 
-**Token-level PoP (recommended):**
+#### Canonical request bytes
 
-1. **At mint time**, the grantor sets `pop_key` to the agent's Ed25519 public key.
-2. **At presentation**, the agent computes a **presentation signature**: `Ed25519.sign(agent_private_key, SHA-256(signing_payload))`.
-3. **At verification**, the verifier checks the presentation signature against `pop_key` over `SHA-256(signing_payload)`. If `pop_key` is present but no valid presentation signature is provided, verification fails.
+Serialize the same request object passed to verification as UTF-8 JSON without formatting whitespace. Apply these rules recursively.
 
-This is a token-layer check that runs before policy evaluation. It prevents stolen tokens from being used by an unauthorized party.
+- Sort object members by key in Unicode code point order (equivalently UTF-8 byte order). Preserve array order.
+- In quoted strings, escape `"` as `\"` and `\` as `\\`. Encode U+0000 through U+001F as `\u00xx` with lowercase hex digits. Write all other Unicode scalar values literally.
+- Write `true`, `false` and `null` literally.
+- Accept only integer values of magnitude at most 9007199254740991. Write plain decimal without fractions, exponents or plus signs. Encode negative zero as `0`. Both `100` and `100.0` encode as `100`.
+- Reject all other values, including fractions, NaN, infinities, out-of-range integers, SPL symbols and lone surrogates. For holder-bound requests, send fractional amounts as integer minor units or strings.
 
-All SDKs expose:
-- `createPresentationSignature(token, agentPrivateKeyHex)` — produces the presentation signature
-- `verifyToken(..., presentationSignature)` — verifies the PoP binding
+Canonicalization failure makes proof creation fail and verification refuse with `request cannot be canonicalized`.
+
+#### Presentation signature
+
+The verifying host must issue an unpredictable challenge for each presentation and never accept it twice. The challenge must be a non-empty UTF-8 string without NUL. The library is stateless. One-time use is the verifying host's responsibility.
+
+Join the five proof fields with single NUL bytes as UTF-8, using lowercase hex for both digests. Here `signed_text` is the issuer signing payload.
+
+```
+proof_text = "agent-safe-pop" \0 "0.3.0" \0 hex(SHA-256(signed_text)) \0 hex(SHA-256(canonical_request)) \0 challenge
+presentation_signature = hex(Ed25519.sign(holder_private_key, SHA-256(proof_text)))
+```
+
+The verifier receives the presentation signature and the challenge the host issued.
+
+1. A missing signature yields `PoP binding requires presentation signature`.
+2. A missing, empty or NUL-containing challenge yields `PoP binding requires challenge`.
+3. Canonicalize the request and reconstruct the proof text.
+4. Verify the presentation signature over SHA-256 of the proof text using the signed `pop_key`. Failure yields `invalid presentation signature`.
 
 **Policy-level DPoP (advanced):**
 
