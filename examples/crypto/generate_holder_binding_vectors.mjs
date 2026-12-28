@@ -638,6 +638,7 @@ const doc = {
     expected: 'allow true: allowed. allow false with error null: the policy was evaluated and denied. allow false with an error: refused with exactly that contract error string.',
     check_order: 'Cases in group check_order carry two faults on purpose; every other refused case has exactly one.',
     holder: 'A token names a holder when pop_key is a non-empty string. Absent, null and empty-string pop_key all mean a bearer token.',
+    ed25519_valid_triples: 'Every genuinely valid (public key, message, signature) triple the verification cases hand to the Ed25519 check: issuer signatures over the signed text and holder proofs over the SHA-256 of the proof text. For SDKs whose caller supplies the check.',
     trusted_keys_null: 'trusted_keys null means the caller supplied no list at all.',
   },
   keys: Object.fromEntries(Object.entries(KEYS).map(([n, k]) => [n, publicKeyInfo(k)])),
@@ -927,7 +928,8 @@ function evalPolicy(src, req) {
   return ev(read()) === true;
 }
 
-function referenceVerify(c) {
+// `checkSig(messageBytes, signatureHex, publicKeyHex)` is the Ed25519 check; it can be swapped out.
+function referenceVerify(c, checkSig = edVerify) {
   const t = c.token;
   const no = (error) => ({ allow: false, error });
   // 1. trusted keys present
@@ -943,7 +945,7 @@ function referenceVerify(c) {
   if (!trusted) return no('untrusted issuer key');
   // 4. issuer signature, checked with the trusted key
   const text = referenceSignedText(t, t.version);
-  if (text === null || !edVerify(text, t.signature, trusted)) return no('invalid signature');
+  if (text === null || !checkSig(text, t.signature, trusted)) return no('invalid signature');
   // 5. expiry: no token in this file carries expires
   if (Object.hasOwn(t, 'expires')) throw new Error('verification tokens must not carry expires');
   // 6. holder proof
@@ -957,7 +959,7 @@ function referenceVerify(c) {
       throw e;
     }
     const proof = joinNul(['agent-safe-pop', '0.3.0', sha(text).toString('hex'), sha(canon).toString('hex'), c.challenge]);
-    if (!edVerify(sha(proof), c.presentation_signature, t.pop_key)) return no('invalid presentation signature');
+    if (!checkSig(sha(proof), c.presentation_signature, t.pop_key)) return no('invalid presentation signature');
   }
   // 7. policy
   return { allow: evalPolicy(t.policy, req), error: null };
@@ -1033,6 +1035,41 @@ for (const c of doc.proof_cases) {
   check(doc.verification_cases.find((c) => c.name === 'holder_valid').presentation_signature === base, 'holder_valid does not use the payment_request proof');
 }
 
+// --- 2g. ed25519_valid_triples: every genuinely valid (public key, message,
+// signature) triple the verification cases hand to the Ed25519 check, for
+// SDKs whose caller supplies that check (C#). Collected by running the
+// reference verifier with a recording check; then confirmed sufficient by
+// running it again with a check that only looks triples up.
+{
+  const triples = new Map();
+  const tripleKey = (pub, msg, sig) => `${pub.toLowerCase()}:${msg.toString('hex')}:${sig.toLowerCase()}`;
+  const recording = (msg, sigHex, pubHex) => {
+    const ok = edVerify(msg, sigHex, pubHex);
+    if (ok) {
+      triples.set(tripleKey(pubHex, msg, sigHex), {
+        public_key_hex: pubHex.toLowerCase(),
+        message_hex: msg.toString('hex'),
+        signature_hex: sigHex.toLowerCase(),
+      });
+    }
+    return ok;
+  };
+  for (const c of doc.verification_cases) referenceVerify(c, recording);
+  const lookup = (msg, sigHex, pubHex) =>
+    typeof sigHex === 'string' && typeof pubHex === 'string' && triples.has(tripleKey(pubHex, msg, sigHex));
+  for (const c of doc.verification_cases) {
+    const got = referenceVerify(c, lookup);
+    check(got.allow === c.expected.allow && got.error === c.expected.error,
+      `verification ${c.name}: a triple-lookup check gives ${JSON.stringify(got)}`);
+  }
+  for (const t of triples.values()) {
+    check(edVerify(Buffer.from(t.message_hex, 'hex'), t.signature_hex, t.public_key_hex), 'ed25519_valid_triples holds an invalid triple');
+    check(t.signature_hex.length === 128 && t.public_key_hex.length === 64, 'ed25519_valid_triples: wrong length');
+  }
+  check(triples.size > 0, 'ed25519_valid_triples is empty');
+  doc.ed25519_valid_triples = [...triples.values()];
+}
+
 // ===========================================================================
 // Write
 // ===========================================================================
@@ -1045,7 +1082,7 @@ if (failures.length) {
 
 const text = JSON.stringify(doc, null, 2) + '\n';
 const counts = `${doc.signed_text_cases.length} signed-text, ${doc.canonical_request_cases.length} canonical, ` +
-  `${doc.canonical_request_rejections.length} rejections, ${doc.proof_cases.length} proofs, ${doc.verification_cases.length} verification`;
+  `${doc.canonical_request_rejections.length} rejections, ${doc.proof_cases.length} proofs, ${doc.verification_cases.length} verification, ${doc.ed25519_valid_triples.length} valid Ed25519 triples`;
 
 if (process.argv.includes('--check')) {
   let onDisk = null;
