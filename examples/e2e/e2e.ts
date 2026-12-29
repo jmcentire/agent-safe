@@ -9,10 +9,10 @@
  * 5. Mint an attenuated (narrower) token from the same key
  * 6. Verify the sealed flag prevents re-evaluation when sealed
  *
- * Run: cd sdk/js && npm run build && node dist/e2e.js
+ * Run: cd sdk/js && npm run build && node ../../examples/e2e/e2e.ts
  */
 
-import { generateKeypair, mint, verifyToken } from '../sdk/js/src/token.js';
+import { generateKeypair, mint, verifyToken } from '../../sdk/js/dist/token.js';
 
 console.log('=== Agent-Safe E2E Demo ===\n');
 
@@ -40,19 +40,19 @@ console.log(`   Signature: ${token.signature.slice(0, 32)}...\n`);
 // 3. Verify against a valid request
 const vars = { allowed_recipients: ['niece@example.com', 'mom@example.com'] };
 const validReq = { action: 'payments.create', amount: 50, recipient: 'niece@example.com' };
-const result1 = verifyToken(token, validReq, { vars });
+const result1 = verifyToken(token, validReq, { trustedKeys: [publicKey], vars });
 console.log(`3. Verify $50 payment to niece@example.com`);
 console.log(`   Result: ${result1.allow ? 'ALLOW' : 'DENY'} ✓\n`);
 
 // 4. Verify against an over-limit request
 const overReq = { action: 'payments.create', amount: 200, recipient: 'niece@example.com' };
-const result2 = verifyToken(token, overReq, { vars });
+const result2 = verifyToken(token, overReq, { trustedKeys: [publicKey], vars });
 console.log(`4. Verify $200 payment (exceeds $100 limit)`);
 console.log(`   Result: ${result2.allow ? 'ALLOW' : 'DENY'} ✓\n`);
 
 // 5. Verify against an unauthorized recipient
 const badRecip = { action: 'payments.create', amount: 50, recipient: 'stranger@example.com' };
-const result3 = verifyToken(token, badRecip, { vars });
+const result3 = verifyToken(token, badRecip, { trustedKeys: [publicKey], vars });
 console.log(`5. Verify $50 payment to stranger@example.com (not in allowed list)`);
 console.log(`   Result: ${result3.allow ? 'ALLOW' : 'DENY'} ✓\n`);
 
@@ -65,12 +65,12 @@ const narrowPolicy = `(and
 const narrowToken = mint(narrowPolicy, privateKey, {
   expires: '2027-01-01T00:00:00Z',
 });
-const result4 = verifyToken(narrowToken, validReq, { vars });
+const result4 = verifyToken(narrowToken, validReq, { trustedKeys: [publicKey], vars });
 console.log(`6. Attenuated token (limit $100 → $25), verify $50 payment`);
 console.log(`   Result: ${result4.allow ? 'ALLOW' : 'DENY'} (correctly denied — $50 > $25 limit) ✓\n`);
 
 const smallReq = { action: 'payments.create', amount: 20, recipient: 'niece@example.com' };
-const result5 = verifyToken(narrowToken, smallReq, { vars });
+const result5 = verifyToken(narrowToken, smallReq, { trustedKeys: [publicKey], vars });
 console.log(`7. Same attenuated token, verify $20 payment`);
 console.log(`   Result: ${result5.allow ? 'ALLOW' : 'DENY'} ✓\n`);
 
@@ -79,7 +79,7 @@ const sealedToken = mint(policy, privateKey, {
   sealed: true,
   expires: '2027-01-01T00:00:00Z',
 });
-const result6 = verifyToken(sealedToken, validReq, { vars });
+const result6 = verifyToken(sealedToken, validReq, { trustedKeys: [publicKey], vars });
 console.log(`8. Sealed token, verify $50 payment`);
 console.log(`   Result: ${result6.allow ? 'ALLOW' : 'DENY'}, Sealed: ${result6.sealed} ✓`);
 

@@ -67,13 +67,13 @@ Grantor ──(signs token)──> Agent ──(carries token + proofs)──> S
 ```
 
 A **capability token** is a signed envelope containing:
-- Canonical SPL policy bytes
+- Trimmed SPL policy source
 - Merkle root for fine-grained tuple membership
 - Hash-chain commitment for offline budgets
-- DPoP binding for proof-of-possession
+- Optional holder public key for proof-of-possession
 - `sealed` flag to prevent further attenuation
 
-The **verifier** validates the signature, evaluates the SPL policy, checks crypto proofs, and returns a boolean. One function call. No server.
+Supply trusted issuer keys from verifier configuration. For holder-bound tokens, issue a fresh unpredictable challenge per request and accept it only once. See the [Python](sdk/python/README.md) and [TypeScript](sdk/js/README.md) examples.
 
 ## Performance
 
@@ -94,8 +94,10 @@ For comparison, an OPA REST call typically takes 1-5 ms (network + evaluation). 
 npm install agent-safe-spl
 ```
 ```typescript
-import { parseSExpr, evalPolicy } from 'agent-safe-spl';
 import { mint, verifyToken, generateKeypair } from 'agent-safe-spl/token';
+const { publicKey, privateKey } = generateKeypair();
+const token = mint(policy, privateKey);
+const result = verifyToken(token, request, { trustedKeys: [publicKey] });
 ```
 
 ### Go
@@ -104,8 +106,12 @@ go get github.com/jmcentire/agent-safe/sdk/go
 ```
 ```go
 import "github.com/jmcentire/agent-safe/sdk/go/spl"
-token, _ := spl.Mint(policy, privKeyHex, spl.MintOptions{})
-result := spl.VerifyToken(tokenJSON, req, spl.VerifyTokenOptions{Vars: vars})
+pub, priv := spl.GenerateKeypair()
+token, err := spl.Mint(policy, priv, spl.MintOptions{})
+if err != nil {
+    panic(err)
+}
+result := spl.VerifyTokenObj(token, req, spl.VerifyTokenOptions{TrustedKeys: []string{pub}, Vars: vars})
 ```
 
 ### Python
@@ -117,7 +123,7 @@ pip install agent-safe-spl[crypto] # + Ed25519 signing
 from spl import mint, verify_token, generate_keypair
 pub, priv = generate_keypair()
 token = mint(policy, priv, expires="2027-01-01T00:00:00Z")
-result = verify_token(token, request, vars={"allowed_recipients": [...]})
+result = verify_token(token, request, trusted_keys=[pub], vars={"allowed_recipients": [...]})
 ```
 
 ### Rust

@@ -33,3 +33,20 @@ System.out.println(result.allow() ? "ALLOW" : "DENY");
 ## Dependencies
 
 Zero runtime dependencies. JDK 17+ provides EdDSA (Ed25519) and SHA-256.
+
+## Token verification
+
+Configure issuer keys independently of the token. The verifier must issue
+a fresh unpredictable challenge and accept it only once.
+
+~~~java
+// Holder
+String proof = Token.createPresentationSignature(token, holderPrivateKey, env.req, challenge);
+
+// Verifier
+Token.VerifyOptions options = new Token.VerifyOptions();
+options.trustedKeys = java.util.List.of(issuerPublicKey);
+options.presentationSignature = proof;
+options.challenge = challenge;
+Verifier.Result result = Token.verifyToken(token, env, options);
+~~~

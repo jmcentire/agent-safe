@@ -37,19 +37,19 @@ vars = {"allowed_recipients": ["niece@example.com", "mom@example.com"]}
 
 # 3. Valid request
 valid_req = {"action": "payments.create", "amount": 50, "recipient": "niece@example.com"}
-r1 = verify_token(token, valid_req, vars=vars)
+r1 = verify_token(token, valid_req, trusted_keys=[pub_hex], vars=vars)
 print("3. Verify $50 payment to niece@example.com")
 print(f"   Result: {'ALLOW' if r1['allow'] else 'DENY'}\n")
 
 # 4. Over-limit
 over_req = {"action": "payments.create", "amount": 200, "recipient": "niece@example.com"}
-r2 = verify_token(token, over_req, vars=vars)
+r2 = verify_token(token, over_req, trusted_keys=[pub_hex], vars=vars)
 print("4. Verify $200 payment (exceeds $100 limit)")
 print(f"   Result: {'ALLOW' if r2['allow'] else 'DENY'}\n")
 
 # 5. Bad recipient
 bad_req = {"action": "payments.create", "amount": 50, "recipient": "stranger@example.com"}
-r3 = verify_token(token, bad_req, vars=vars)
+r3 = verify_token(token, bad_req, trusted_keys=[pub_hex], vars=vars)
 print("5. Verify $50 payment to stranger@example.com")
 print(f"   Result: {'ALLOW' if r3['allow'] else 'DENY'}\n")
 
@@ -60,18 +60,18 @@ narrow_policy = """(and
   (member (get req "recipient") allowed_recipients)
 )"""
 narrow_token = mint(narrow_policy, priv_hex, expires="2027-01-01T00:00:00Z")
-r4 = verify_token(narrow_token, valid_req, vars=vars)
+r4 = verify_token(narrow_token, valid_req, trusted_keys=[pub_hex], vars=vars)
 print("6. Attenuated token (limit $100 -> $25), verify $50 payment")
 print(f"   Result: {'ALLOW' if r4['allow'] else 'DENY'} (correctly denied)\n")
 
 small_req = {"action": "payments.create", "amount": 20, "recipient": "niece@example.com"}
-r5 = verify_token(narrow_token, small_req, vars=vars)
+r5 = verify_token(narrow_token, small_req, trusted_keys=[pub_hex], vars=vars)
 print("7. Same attenuated token, verify $20 payment")
 print(f"   Result: {'ALLOW' if r5['allow'] else 'DENY'}\n")
 
 # 7. Sealed token
 sealed_token = mint(policy, priv_hex, sealed=True, expires="2027-01-01T00:00:00Z")
-r6 = verify_token(sealed_token, valid_req, vars=vars)
+r6 = verify_token(sealed_token, valid_req, trusted_keys=[pub_hex], vars=vars)
 print("8. Sealed token, verify $50 payment")
 print(f"   Result: {'ALLOW' if r6['allow'] else 'DENY'}, Sealed: {r6['sealed']}")
 

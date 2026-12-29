@@ -5,7 +5,7 @@ C# implementation of the SPL (Safe Policy Lisp) evaluator for Agent-Safe capabil
 ## Requirements
 
 - .NET 10.0+
-- Ed25519 verification requires opt-in via `AGENTSAFE_ED25519` define (API not yet stable in .NET)
+- Token verification requires a host Ed25519 verifier in this build.
 
 ## Build & Test
 
@@ -29,6 +29,26 @@ var result = Verifier.Verify(ast, env);
 Console.WriteLine(result.Allow ? "ALLOW" : "DENY");
 ```
 
+## Signed tokens
+
+Supply a trusted Ed25519 implementation that checks the message, signature and
+public key in that order. Configure issuer keys independently of the token.
+For holder presentations, issue an unpredictable challenge and accept it only once.
+
+~~~csharp
+var options = new VerifyOptions
+{
+    TrustedKeys = new[] { issuerPublicKey },
+    Ed25519Verify = verifyEd25519,
+    PresentationSignature = presentationSignature,
+    Challenge = challenge
+};
+var decision = Token.VerifyToken(token, env, options);
+~~~
+
+The SDK calls the verifier for both signatures. Without a verifier this build
+returns `signature verification unavailable` after the issuer trust checks.
+
 ## Dependencies
 
-Zero external dependencies. .NET 10+ provides SHA-256 via stdlib. Ed25519 is behind `AGENTSAFE_ED25519` preprocessor guard until the API stabilizes.
+Zero external dependencies. .NET 10+ provides SHA-256 via the standard library.

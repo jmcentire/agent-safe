@@ -49,7 +49,7 @@ func main() {
 	vars := map[string]any{
 		"allowed_recipients": []any{"niece@example.com", "mom@example.com"},
 	}
-	opts := spl.VerifyTokenOptions{Vars: vars}
+	opts := spl.VerifyTokenOptions{TrustedKeys: []string{pubHex}, Vars: vars}
 
 	// 3. Valid request
 	validReq := map[string]any{
